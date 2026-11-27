@@ -1,0 +1,500 @@
+/* Creative Cloud account bar, storage modals, and destination chooser */
+:root {
+  --cloud-bg: #1f1f1f;
+  --cloud-surface: #232323;
+  --cloud-inset: #161616;
+  --cloud-border: rgba(255, 255, 255, 0.16);
+  --cloud-border-strong: rgba(255, 255, 255, 0.34);
+  --cloud-accent: #ececec;
+  --cloud-accent-ink: #1f1f1f;
+  --cloud-text: #ffffff;
+  --cloud-muted: #b8b8b8;
+  --cloud-danger-bg: #3b1518;
+  --cloud-danger-ink: #ff9e9e;
+  --cloud-ok-bg: #142c1d;
+  --cloud-ok-ink: #8ee6a8;
+  --cloud-warn-bg: #2e220b;
+  --cloud-warn-ink: #f5c469;
+}
+
+.craft-cloud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--cloud-border);
+  background-color: var(--cloud-surface);
+  color: var(--cloud-text);
+}
+
+.craft-cloud-bar__info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.craft-cloud-bar__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.craft-cloud-bar__sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cloud-muted);
+}
+
+.craft-cloud-bar__actions,
+.craft-cloud-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.craft-cloud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.craft-cloud-rename-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.craft-cloud-rename-form .craft-cloud-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.craft-cloud-pill--guest {
+  background-color: var(--cloud-warn-bg);
+  color: var(--cloud-warn-ink);
+  border: 1px solid rgba(245, 196, 105, 0.35);
+}
+
+.craft-cloud-pill--auth {
+  background-color: var(--cloud-ok-bg);
+  color: var(--cloud-ok-ink);
+  border: 1px solid rgba(142, 230, 168, 0.35);
+}
+
+.craft-quota-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--cloud-muted);
+}
+
+.craft-quota-meter__track {
+  width: 96px;
+  height: 7px;
+  border-radius: 4px;
+  background-color: var(--cloud-inset);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.craft-quota-meter__fill {
+  height: 100%;
+  background-color: var(--cloud-accent);
+  transition: width 0.2s ease;
+}
+
+.craft-quota-meter__fill--high {
+  background-color: var(--cloud-warn-ink);
+}
+
+.craft-quota-meter__fill--full {
+  background-color: var(--cloud-danger-ink);
+}
+
+.craft-cloud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--cloud-border);
+  background-color: var(--cloud-surface);
+  color: var(--cloud-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.craft-cloud-btn:hover:not(:disabled) {
+  background-color: #2f2f2f;
+  border-color: var(--cloud-border-strong);
+  color: #ffffff;
+}
+
+.craft-cloud-btn:focus-visible,
+.craft-cloud-input:focus-visible,
+.craft-cloud-tab:focus-visible {
+  outline: 2px solid var(--cloud-accent);
+  outline-offset: 2px;
+}
+
+.craft-cloud-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.craft-cloud-btn--primary {
+  background-color: var(--cloud-accent);
+  border-color: var(--cloud-accent);
+  color: var(--cloud-accent-ink);
+  font-weight: 700;
+}
+
+.craft-cloud-btn--primary:hover:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #1f1f1f;
+}
+
+.craft-cloud-btn--danger {
+  background-color: var(--cloud-danger-bg);
+  border-color: rgba(255, 158, 158, 0.4);
+  color: var(--cloud-danger-ink);
+}
+
+.craft-cloud-btn--danger:hover:not(:disabled) {
+  background-color: #4d1b20;
+  border-color: var(--cloud-danger-ink);
+  color: #ffffff;
+}
+
+.craft-cloud-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background-color: rgba(12, 12, 12, 0.8);
+}
+
+.craft-cloud-backdrop[hidden] {
+  display: none !important;
+}
+
+.craft-cloud-dialog {
+  width: 100%;
+  max-width: 620px;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--cloud-border-strong);
+  background-color: var(--cloud-surface);
+  color: var(--cloud-text);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.craft-cloud-dialog--wide {
+  max-width: 780px;
+}
+
+.craft-cloud-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--cloud-border);
+}
+
+.craft-cloud-dialog__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.craft-cloud-dialog__body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.craft-cloud-dialog__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--cloud-border);
+  background-color: var(--cloud-inset);
+}
+
+.craft-cloud-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.craft-cloud-tab {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--cloud-border);
+  background-color: var(--cloud-inset);
+  color: var(--cloud-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.craft-cloud-tab[aria-selected="true"] {
+  background-color: var(--cloud-accent);
+  border-color: var(--cloud-accent);
+  color: var(--cloud-accent-ink);
+  font-weight: 700;
+}
+
+.craft-cloud-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.craft-cloud-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.craft-cloud-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cloud-border);
+  background-color: var(--cloud-inset);
+  color: #ffffff;
+  font-size: 14.5px;
+}
+
+.craft-cloud-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.craft-cloud-alert[hidden] {
+  display: none;
+}
+
+.craft-cloud-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--cloud-warn-bg);
+  color: var(--cloud-warn-ink);
+  border: 1px solid rgba(245, 196, 105, 0.4);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.craft-cloud-conflict[hidden] {
+  display: none;
+}
+
+.craft-cloud-conflict__opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.craft-cloud-conflict__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cloud-border);
+  background-color: var(--cloud-inset);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.craft-cloud-conflict__choice input {
+  accent-color: var(--cloud-accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.craft-cloud-alert--error {
+  background-color: var(--cloud-danger-bg);
+  color: var(--cloud-danger-ink);
+  border: 1px solid rgba(255, 158, 158, 0.4);
+}
+
+.craft-cloud-alert--ok {
+  background-color: var(--cloud-ok-bg);
+  color: var(--cloud-ok-ink);
+  border: 1px solid rgba(142, 230, 168, 0.4);
+}
+
+.craft-cloud-alert--warn {
+  background-color: var(--cloud-warn-bg);
+  color: var(--cloud-warn-ink);
+  border: 1px solid rgba(245, 196, 105, 0.4);
+}
+
+.craft-cloud-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.craft-cloud-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 160px;
+}
+
+.craft-cloud-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--cloud-border);
+  background-color: var(--cloud-inset);
+  text-align: center;
+  color: var(--cloud-muted);
+}
+
+.craft-cloud-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cloud-border);
+  background-color: var(--cloud-inset);
+}
+
+.craft-cloud-file-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.craft-cloud-file-row__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.craft-cloud-file-row__meta {
+  font-size: 12.5px;
+  color: var(--cloud-muted);
+}
+
+.craft-cloud-file-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.craft-cloud-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background-color: var(--cloud-inset);
+  border: 1px solid var(--cloud-border);
+  overflow: hidden;
+}
+
+.craft-cloud-progress__bar {
+  height: 100%;
+  background-color: var(--cloud-accent);
+  width: 0%;
+  transition: width 0.15s ease;
+}
+
+@media (max-width: 768px) {
+  .craft-cloud-bar {
+    padding: 12px;
+  }
+
+  .craft-cloud-dialog {
+    max-height: 92dvh;
+  }
+
+  .craft-cloud-dialog__head,
+  .craft-cloud-dialog__body,
+  .craft-cloud-dialog__foot {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .craft-cloud-btn,
+  .craft-quota-meter__fill,
+  .craft-cloud-progress__bar {
+    transition: none;
+  }
+}

@@ -1,6 +1,6 @@
 # JavaScript AIO Tools
 
-Collection of 23 client-side web utilities for document processing, media editing, cryptography, and developer productivity running directly in the browser.
+Collection of 35 client-side web utilities and WebAssembly creative/office suites running directly in the browser (23 vanilla JavaScript utilities plus 12 ArtCraft / `storytold` Crafting Apps).
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![HTML5](https://img.shields.io/badge/HTML5-CSS3-E34F26?style=flat-square&logo=html5&logoColor=white)
@@ -34,6 +34,11 @@ Collection of 23 client-side web utilities for document processing, media editin
   - **Audio Cutter (`tools/audio-cutter.html`)** & **Instrument Tuner (`tools/audio-tuner.html`)**: Web Audio waveform slicing with fade controls and WAV export, plus time-domain autocorrelation pitch detection with parabolic interpolation and FFT spectrum view.
   - **Screen Recorder (`tools/screen-recorder.html`)**: Display capture and recording via `getDisplayMedia` and `MediaRecorder` with WebM download.
   - **Scientific Calculator (`tools/calculator.html`)** & **Tire Comparison (`tools/tire-comp.html`)**: Client-side scientific expression evaluator and tire/wheel diameter & speedometer delta calculator.
+- **Craft WebAssembly Studios (12 Apps from [`storytold`](https://github.com/orgs/storytold/repositories))**:
+  - **Graphics & Design**: **Adobe Photoshop** (`tools/photocraft.html`, PhotoCraft), **Adobe Lightroom** (`tools/lightcraft.html`, LightCraft), **Adobe Illustrator** (`tools/vectorcraft.html`, VectorCraft), **Figma** (`tools/figcraft.html`, FigCraft)
+  - **Video & Audio**: **Adobe Premiere Pro** (`tools/filmcraft.html`, FilmCraft), **Adobe After Effects** (`tools/effectcraft.html`, EffectCraft), **Avid Pro Tools** (`tools/soundcraft.html`, SoundCraft)
+  - **Office, PDF & CAD**: **Microsoft Word** (`tools/wordcraft.html`, WordCraft), **Microsoft Excel** (`tools/gridcraft.html`, GridCraft), **Microsoft PowerPoint** (`tools/deckcraft.html`, DeckCraft), **Adobe Acrobat** (`tools/pdfcraft.html`, PdfCraft), **Autodesk AutoCAD** (`tools/cadcraft.html`, CADCraft)
+  - Upstream `.wasm` binaries are synced at build time into `dist/apps/` (never committed to Git) and automatically chunked below `20 MiB` to comply with Cloudflare Pages `25 MiB` per-file limits.
 
 ## Tech Stack
 
@@ -97,9 +102,17 @@ npm run dev
 python3 -m http.server 3000
 ```
 
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:3000` in your browser (classic 23 tools).
 
-To run the headless Chrome end-to-end suite across all 23 tools (requires Chromium/Chrome at `/usr/bin/google-chrome` and `puppeteer-core` resolvable):
+To sync, build, and preview all 35 tools including the 12 Craft WebAssembly apps into `dist/`:
+
+```bash
+npm run craft:sync
+npm run craft:build
+npm run craft:preview
+```
+
+To run the headless Chrome end-to-end suite across the 23 utility tools (requires Chromium/Chrome at `/usr/bin/google-chrome` and `puppeteer-core` resolvable):
 
 ```bash
 npm test

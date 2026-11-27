@@ -251,4 +251,33 @@
   window.addEventListener('load', navmenuScrollspy);
   document.addEventListener('scroll', navmenuScrollspy);
 
+  // Category filter controls for the homepage tool directory.
+  const filterBar = document.getElementById('tool-filter-bar');
+  const toolGrid = document.getElementById('tool-grid');
+  if (filterBar && toolGrid) {
+    const filterButtons = Array.from(filterBar.querySelectorAll('.tool-filter-btn'));
+    const cards = Array.from(toolGrid.children);
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const selected = btn.dataset.filter || 'all';
+        filterButtons.forEach((b) => {
+          const isActive = b === btn;
+          b.classList.toggle('active', isActive);
+          b.setAttribute('aria-pressed', String(isActive));
+        });
+
+        cards.forEach((card) => {
+          const category = card.dataset.category || 'utilities';
+          const matches = selected === 'all' || category === selected;
+          card.classList.toggle('d-none', !matches);
+          if (matches) {
+            card.classList.add('aos-animate');
+            card.style.opacity = '1';
+          }
+        });
+      });
+    });
+  }
+
 })();

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title>Microsoft Word (WordCraft) - WIDIFIRMAAN Tools</title>
+  <meta name="description" content="Open-source DOCX word processor supporting styles, headers, tables, and print layout (WordCraft engine).">
+  <link rel="canonical" href="https://tools.widifirmaan.web.id/tools/wordcraft">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="JavaScript AIO Tools">
+  <meta property="og:url" content="https://tools.widifirmaan.web.id/tools/wordcraft">
+  <meta property="og:title" content="Microsoft Word (WordCraft) - WIDIFIRMAAN Tools">
+  <meta property="og:description" content="DOCX word processor running client-side via WebAssembly.">
+  <meta property="og:image" content="https://tools.widifirmaan.web.id/assets/img/apple-touch-icon.png">
+  <link href="../assets/img/favicon.png" rel="icon">
+  <link href="../assets/img/apple-touch-icon.png" rel="apple-touch-icon">
+  <link href="../assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+  <link href="../assets/css/main.css" rel="stylesheet">
+  <link href="../assets/css/craft-workbench.css" rel="stylesheet">
+  <link href="../assets/css/cloud-modal.css" rel="stylesheet">
+</head>
+
+<body class="service-details-page">
+  <header class="page-title craft-page-header">
+    <div class="container d-flex align-items-center">
+      <div class="craft-header-left">
+        <h1 class="mb-0 fs-5 fw-bold text-nowrap">
+          <a href="../index.html" class="d-inline-flex align-items-center gap-2 text-white text-decoration-none">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>WIDIFIRMAAN <span class="fw-normal text-secondary fs-6 d-none d-sm-inline">| Free Stuff</span></span>
+          </a>
+        </h1>
+        <span class="text-secondary opacity-50" aria-hidden="true">/</span>
+        <nav class="breadcrumbs text-nowrap text-truncate" aria-label="Breadcrumb">
+          <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item active text-white text-truncate" aria-current="page">Microsoft Word</li>
+          </ol>
+        </nav>
+      </div>
+      <div class="craft-header-actions">
+        <div id="craftCloudActions" class="craft-cloud-inline" aria-live="polite"></div>
+        <a id="craftVersionLink" href="https://github.com/storytold/wordcraft/releases" target="_blank" rel="noopener noreferrer" class="craft-action-link">
+          <i class="bi bi-git" aria-hidden="true"></i>
+          <span>Source Releases</span>
+        </a>
+        <button id="craftReloadBtn" type="button" class="craft-action-btn" aria-label="Reload app">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          <span>Reload</span>
+        </button>
+        <button id="craftFullscreenBtn" type="button" class="craft-action-btn" aria-label="Toggle fullscreen">
+          <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+          <span>Fullscreen</span>
+        </button>
+        <a href="../apps/wordcraft/" target="_blank" rel="noopener noreferrer" class="craft-action-link craft-action-link--primary">
+          <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+          <span>Open Tab</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="craft-main">
+    <div id="craftShell" class="craft-workbench-shell" data-slug="wordcraft" data-name="Microsoft Word" data-repo="storytold/wordcraft">
+      <div id="craftLoadingState" class="craft-state-panel" role="status" aria-live="polite">
+        <div class="spinner-border text-light" role="status" aria-hidden="true"></div>
+        <p class="mb-0 text-white fw-medium">Loading apps...</p>
+      </div>
+      <div id="craftErrorState" class="craft-state-panel d-none" role="alert">
+        <h2>App Build Not Available</h2>
+        <p id="craftErrorMessage">Run <code>npm run craft:build</code> and serve with <code>npm run craft:preview</code> to launch this workbench locally.</p>
+        <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+          <button id="craftRetryBtn" type="button" class="craft-action-btn">Retry</button>
+          <a href="https://github.com/storytold/wordcraft/releases" target="_blank" rel="noopener noreferrer" class="craft-action-link">Upstream Releases</a>
+        </div>
+      </div>
+      <iframe id="craftFrame" class="craft-frame" title="Microsoft Word browser workspace" width="100%" height="100%" allow="fullscreen; clipboard-read; clipboard-write" allowfullscreen></iframe>
+    </div>
+  </main>
+
+  <footer id="footer" class="footer craft-footer position-relative">
+    <div class="container text-center">
+      <div class="copyright">
+        <p class="mb-1">© <span>Copyright</span> <strong class="px-1 sitename">WIDIFIRMAAN</strong> <span>All Rights Reserved</span></p>
+      </div>
+      <div class="credits">
+        Designed by <a href="https://widifirmaan.web.id/">Widi Firmansyah</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/cloud-client.js"></script>
+  <script src="../assets/js/craft-workbench.js"></script>
+</body>
+
+</html>

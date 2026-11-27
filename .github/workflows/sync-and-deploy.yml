@@ -1,0 +1,74 @@
+name: Sync Craft Apps & Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - master
+  schedule:
+    # Run daily at 19:23 UTC (02:23 WIB) off-peak to check upstream storytold releases.
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-and-deploy-pages
+  cancel-in-progress: false
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check upstream Craft app releases
+        id: sync
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm run craft:sync
+          if git diff --quiet craft-apps.json; then
+            echo "manifest_changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "manifest_changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore cached Craft web zips
+        if: github.event_name != 'schedule' || steps.sync.outputs.manifest_changed == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .cache/craft-zips
+          key: craft-zips-${{ hashFiles('craft-apps.json') }}
+          restore-keys: |
+            craft-zips-
+
+      - name: Build static dist with auto-chunked WASM
+        if: github.event_name != 'schedule' || steps.sync.outputs.manifest_changed == 'true'
+        run: npm run craft:build
+
+      - name: Commit updated craft-apps.json manifest
+        if: steps.sync.outputs.manifest_changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add craft-apps.json
+          git commit -m "chore(craft): sync upstream web release versions [skip ci]"
+          git push
+
+      - name: Deploy dist to Cloudflare Pages
+        if: |
+          (github.event_name != 'schedule' || steps.sync.outputs.manifest_changed == 'true') &&
+          secrets.CLOUDFLARE_API_TOKEN != '' &&
+          secrets.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=javascript-aio-tools --branch=master

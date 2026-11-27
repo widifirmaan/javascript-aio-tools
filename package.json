@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "npx serve . -p 3000",
+    "craft:sync": "node scripts/sync-craft-apps.mjs --sync",
+    "craft:build": "node scripts/sync-craft-apps.mjs --build",
+    "craft:preview": "npx wrangler pages dev dist --port 8788",
     "test": "node scripts/test-real-all-tools.mjs",
+    "test:craft": "node scripts/test-craft-apps.mjs",
     "deploy": "npx serve . -p 3000",
     "screenshots:capture": "node scripts/capture.mjs",
     "screenshots:mockup": "node /home/widifirmaan/Projects/tools/readme-tools/scripts/generate-mockups.mjs --input raw_screenshots --output screenshots",

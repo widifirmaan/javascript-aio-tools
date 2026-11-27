@@ -11,12 +11,12 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="JavaScript AIO Tools">
   <meta property="og:url" content="https://tools.widifirmaan.web.id/">
-  <meta property="og:title" content="JavaScript AIO Tools - 23 Free Browser Utilities">
-  <meta property="og:description" content="23 fast, private client-side web tools for images, PDFs, cryptography, audio, barcodes, and developer tasks.">
+  <meta property="og:title" content="JavaScript AIO Tools - 35 Free Browser Utilities">
+  <meta property="og:description" content="35 fast, private client-side web tools for images, PDFs, audio, video, office documents, CAD, and developer tasks.">
   <meta property="og:image" content="https://tools.widifirmaan.web.id/assets/img/apple-touch-icon.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="JavaScript AIO Tools - 23 Free Browser Utilities">
-  <meta name="twitter:description" content="23 fast, private client-side web tools for images, PDFs, cryptography, audio, barcodes, and developer tasks.">
+  <meta name="twitter:title" content="JavaScript AIO Tools - 35 Free Browser Utilities">
+  <meta name="twitter:description" content="35 fast, private client-side web tools for images, PDFs, audio, video, office documents, CAD, and developer tasks.">
   <meta name="twitter:image" content="https://tools.widifirmaan.web.id/assets/img/apple-touch-icon.png">
 
   <!-- Favicons -->
@@ -28,6 +28,8 @@
   <link href="assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
   <link href="assets/vendor/aos/aos.css" rel="stylesheet">
   <link href="assets/css/main.css" rel="stylesheet">
+  <link href="assets/css/craft-workbench.css" rel="stylesheet">
+  <link href="assets/css/cloud-modal.css" rel="stylesheet">
 </head>
 
 <body class="index-page">
@@ -46,11 +48,29 @@
             <div class="col-lg-4 col-md-12 mt-3 mt-lg-0">
               <div class="service-summary">
                 <p class="mb-0 text-secondary">
-                  Access 23 fast, private productivity tools right inside your browser. Zero server uploads, completely free.
+                  Access 35 client-side utilities and creative studios right inside your browser. Zero server uploads, completely free.
                 </p>
               </div>
             </div>
           </div>
+        </div>
+
+        <div id="craftCloudBar" class="craft-cloud-bar" aria-live="polite">
+          <div class="craft-cloud-bar__info">
+            <span class="craft-cloud-pill craft-cloud-pill--guest">
+              <i class="bi bi-shield-lock" aria-hidden="true"></i>
+              <span>Guest (Local Only)</span>
+            </span>
+            <p class="craft-cloud-bar__sub">Checking Creative Cloud session...</p>
+          </div>
+        </div>
+
+        <div id="tool-filter-bar" class="tool-filter-bar" role="group" aria-label="Filter browser tools by category">
+          <button type="button" class="tool-filter-btn active" data-filter="all" aria-pressed="true">All (35)</button>
+          <button type="button" class="tool-filter-btn" data-filter="utilities" aria-pressed="false">Utilities (23)</button>
+          <button type="button" class="tool-filter-btn" data-filter="graphics" aria-pressed="false">Graphics &amp; Design (4)</button>
+          <button type="button" class="tool-filter-btn" data-filter="media" aria-pressed="false">Video &amp; Audio (3)</button>
+          <button type="button" class="tool-filter-btn" data-filter="office" aria-pressed="false">Office &amp; CAD (5)</button>
         </div>
 
         <h2 class="visually-hidden">Available Browser Tools</h2>
@@ -514,6 +534,246 @@
               </p>
             </div>
           </div>
+
+          <!-- 25. PhotoCraft -->
+          <div class="col-lg-4 col-md-6" data-category="graphics" data-aos="fade-up" data-aos-delay="100">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-images"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/photocraft.html" class="stretched-link">
+                  Adobe Photoshop
+                </a>
+              </h3>
+              <p>
+                Open-source PSD and layered pixel photo editor with masks, adjustment layers, brushes, and type (PhotoCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 26. LightCraft -->
+          <div class="col-lg-4 col-md-6" data-category="graphics" data-aos="fade-up" data-aos-delay="150">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-sliders"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/lightcraft.html" class="stretched-link">
+                  Adobe Lightroom
+                </a>
+              </h3>
+              <p>
+                Open-source non-destructive RAW and JPEG photo developer with tone curves and local catalog (LightCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 27. VectorCraft -->
+          <div class="col-lg-4 col-md-6" data-category="graphics" data-aos="fade-up" data-aos-delay="200">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-vector-pen"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/vectorcraft.html" class="stretched-link">
+                  Adobe Illustrator
+                </a>
+              </h3>
+              <p>
+                Open-source vector art and SVG editor with artboards, bezier paths, boolean ops, and type (VectorCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 28. FigCraft -->
+          <div class="col-lg-4 col-md-6" data-category="graphics" data-aos="fade-up" data-aos-delay="250">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-grid-1x2"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/figcraft.html" class="stretched-link">
+                  Figma
+                </a>
+              </h3>
+              <p>
+                Open-source interface design canvas with auto-layout frames, vector tools, and PNG export (FigCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 29. FilmCraft -->
+          <div class="col-lg-4 col-md-6" data-category="media" data-aos="fade-up" data-aos-delay="300">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-film"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/filmcraft.html" class="stretched-link">
+                  Adobe Premiere Pro
+                </a>
+              </h3>
+              <p>
+                Open-source multi-track nonlinear video editor with clip trimming, color tools, and export (FilmCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 30. EffectCraft -->
+          <div class="col-lg-4 col-md-6" data-category="media" data-aos="fade-up" data-aos-delay="350">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-layers"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/effectcraft.html" class="stretched-link">
+                  Adobe After Effects
+                </a>
+              </h3>
+              <p>
+                Open-source keyframe motion graphics and compositing studio with layers and effects (EffectCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 31. SoundCraft -->
+          <div class="col-lg-4 col-md-6" data-category="media" data-aos="fade-up" data-aos-delay="100">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-soundwave"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/soundcraft.html" class="stretched-link">
+                  Avid Pro Tools
+                </a>
+              </h3>
+              <p>
+                Open-source multi-track audio DAW with waveform editing, MIDI, mixing, and WAV bounce (SoundCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 32. WordCraft -->
+          <div class="col-lg-4 col-md-6" data-category="office" data-aos="fade-up" data-aos-delay="150">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-file-earmark-word"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/wordcraft.html" class="stretched-link">
+                  Microsoft Word
+                </a>
+              </h3>
+              <p>
+                Open-source DOCX word processor supporting styles, headers, tables, and print layout (WordCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 33. GridCraft -->
+          <div class="col-lg-4 col-md-6" data-category="office" data-aos="fade-up" data-aos-delay="200">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-table"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/gridcraft.html" class="stretched-link">
+                  Microsoft Excel
+                </a>
+              </h3>
+              <p>
+                Open-source XLSX and CSV spreadsheet workbench with formulas, formatting, and multi-sheet books (GridCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 34. DeckCraft -->
+          <div class="col-lg-4 col-md-6" data-category="office" data-aos="fade-up" data-aos-delay="250">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-easel"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/deckcraft.html" class="stretched-link">
+                  Microsoft PowerPoint
+                </a>
+              </h3>
+              <p>
+                Open-source PPTX slide presentation editor with masters, vector shapes, and presenter notes (DeckCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 35. PdfCraft -->
+          <div class="col-lg-4 col-md-6" data-category="office" data-aos="fade-up" data-aos-delay="300">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-file-earmark-pdf"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/pdfcraft.html" class="stretched-link">
+                  Adobe Acrobat
+                </a>
+              </h3>
+              <p>
+                Open-source PDF reader and editor with annotations, page organization, OCR, and export (PdfCraft engine).
+              </p>
+            </div>
+          </div>
+
+          <!-- 36. CADCraft -->
+          <div class="col-lg-4 col-md-6" data-category="office" data-aos="fade-up" data-aos-delay="350">
+            <div class="service-card position-relative z-1">
+              <div class="service-icon">
+                <i class="bi bi-compass"></i>
+              </div>
+              <span class="card-action d-flex align-items-center justify-content-center rounded-circle" aria-hidden="true">
+                <i class="bi bi-arrow-up-right"></i>
+              </span>
+              <h3>
+                <a href="tools/cadcraft.html" class="stretched-link">
+                  Autodesk AutoCAD
+                </a>
+              </h3>
+              <p>
+                Open-source 2D CAD drafting studio with geometric constraints, layers, and DXF/DWG support (CADCraft engine).
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -542,6 +802,7 @@
   <script src="assets/vendor/aos/aos.js"></script>
 
   <!-- Main JS File -->
+  <script src="assets/js/cloud-client.js"></script>
   <script src="assets/js/main.js"></script>
 
 </body>

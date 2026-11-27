@@ -1,6 +1,9 @@
 node_modules/
 .wrangler/
+.cache/
+dist/
 raw_screenshots/
+test-result/
 .DS_Store
 *.log
 presentation.html
