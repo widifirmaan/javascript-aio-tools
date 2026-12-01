@@ -60,8 +60,11 @@
               <div class="calc-container">
                 <!-- Display Screen -->
                 <div class="calc-screen">
-                  <textarea id="history" rows="2" readonly class="form-control calc-history border-0 bg-transparent p-0 shadow-none" placeholder="Calculation history..."></textarea>
-                  <input type="text" id="expression1" readonly class="form-control calc-expression border-0 bg-transparent p-0 shadow-none text-white text-end" value="0">
+                  <div class="d-flex justify-content-end mb-1">
+                    <button type="button" id="clearHistoryBtn" class="btn btn-sm btn-link text-secondary p-0 text-decoration-none" style="font-size: 0.72rem;" onclick="clearHistory()" aria-label="Clear calculation history">Clear History</button>
+                  </div>
+                  <textarea id="history" rows="2" readonly class="form-control calc-history border-0 bg-transparent p-0 shadow-none" placeholder="Calculation history..." aria-label="Calculation history"></textarea>
+                  <input type="text" id="expression1" readonly class="form-control calc-expression border-0 bg-transparent p-0 shadow-none text-white text-end" value="0" aria-label="Calculator display">
                 </div>
 
                 <!-- Calculator Button Grid -->
@@ -70,18 +73,18 @@
                   <button type="button" class="calc-btn calc-btn-sci" onclick="sinfn()">sin</button>
                   <button type="button" class="calc-btn calc-btn-sci" onclick="cosfn()">cos</button>
                   <button type="button" class="calc-btn calc-btn-sci" onclick="tanfn()">tan</button>
-                  <button type="button" class="calc-btn calc-btn-clear" onclick="clr()">C</button>
-                  <button type="button" class="calc-btn calc-btn-clear" onclick="back()"><i class="bi bi-backspace"></i></button>
+                  <button type="button" class="calc-btn calc-btn-clear" onclick="clr()" aria-label="Clear expression">C</button>
+                  <button type="button" class="calc-btn calc-btn-clear" onclick="back()" aria-label="Backspace" title="Backspace"><i class="bi bi-backspace" aria-hidden="true"></i></button>
 
                   <!-- Row 2: Sci Functions & Ops -->
                   <button type="button" class="calc-btn calc-btn-sci" onclick="lnfn()">ln</button>
                   <button type="button" class="calc-btn calc-btn-sci" onclick="logfn()">log</button>
-                  <button type="button" class="calc-btn calc-btn-sci" onclick="squareroot()">√</button>
+                  <button type="button" class="calc-btn calc-btn-sci" onclick="squareroot()" aria-label="Square root">√</button>
                   <button type="button" class="calc-btn calc-btn-op" onclick="display1('(')">(</button>
                   <button type="button" class="calc-btn calc-btn-op" onclick="display1(')')">)</button>
 
                   <!-- Row 3: Sci & Keypad 7, 8, 9, / -->
-                  <button type="button" class="calc-btn calc-btn-sci" onclick="power()">xʸ</button>
+                  <button type="button" class="calc-btn calc-btn-sci" onclick="power()" aria-label="Power">xʸ</button>
                   <button type="button" class="calc-btn calc-btn-num" onclick="display1('7')">7</button>
                   <button type="button" class="calc-btn calc-btn-num" onclick="display1('8')">8</button>
                   <button type="button" class="calc-btn calc-btn-num" onclick="display1('9')">9</button>
@@ -181,10 +184,11 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
-  <script src="../assets/js/calculator.js"></script>
+  <script type="module" src="../assets/js/calculator.js"></script>
 </body>
 
 </html>

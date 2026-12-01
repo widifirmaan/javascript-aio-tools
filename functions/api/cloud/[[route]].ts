@@ -1,24 +1,20 @@
-import { Env, getAuthenticatedUser, isSameOriginMutation, jsonResponse } from '../_lib/auth';
-
-const ALLOWED_APPS = new Set([
-  'photocraft',
-  'lightcraft',
-  'vectorcraft',
-  'figcraft',
-  'filmcraft',
-  'effectcraft',
-  'soundcraft',
-  'wordcraft',
-  'gridcraft',
-  'deckcraft',
-  'pdfcraft',
-  'cadcraft',
-  'general',
-]);
-
-const ALLOWED_KINDS = new Set(['document', 'export', 'asset']);
-const MAX_CHUNK_BYTES = 16 * 1024 * 1024; // 16 MiB per HTTP part request
-const UPLOAD_TTL_SECONDS = 3600;
+import { type Env, getAuthenticatedUser, isSameOriginMutation, jsonResponse, readJsonObject } from '../_lib/auth';
+import {
+  ALLOWED_APPS,
+  MIN_MULTIPART_PART_BYTES,
+  MAX_CHUNK_BYTES,
+  UPLOAD_TTL_SECONDS,
+  sanitizeFilename,
+  buildContentDisposition,
+  sanitizeFolder,
+  sanitizeAppSlug,
+  sanitizeMimeType,
+  isSafeInlineMimeType,
+  sanitizeKind,
+  sanitizeConflictMode,
+  pickNonCollidingFilename,
+  toPublicFile,
+} from '../_lib/cloud-helpers';
 
 interface CloudFileRow {
   id: string;
@@ -58,47 +54,6 @@ interface StoredPartInfo {
   size: number;
 }
 
-function sanitizeFilename(raw: unknown): string {
-  const cleaned = (typeof raw === 'string' ? raw : '')
-    .replace(/[\x00-\x1f]/g, '')
-    .replace(/[\\/:*?"<>|]+/g, '_')
-    .trim();
-  if (!cleaned || cleaned === '.' || cleaned === '..') {
-    return 'untitled.bin';
-  }
-  return cleaned.slice(0, 180);
-}
-
-function sanitizeFolder(raw: unknown): string {
-  if (typeof raw !== 'string') return '/';
-  const cleaned = raw
-    .replace(/[\x00-\x1f\\]+/g, '/')
-    .split('/')
-    .filter((s) => s && s !== '.' && s !== '..')
-    .join('/')
-    .slice(0, 180);
-  return cleaned ? `/${cleaned}` : '/';
-}
-
-function sanitizeAppSlug(raw: unknown): string {
-  const slug = typeof raw === 'string' ? raw.trim().toLowerCase() : 'general';
-  return ALLOWED_APPS.has(slug) ? slug : 'general';
-}
-
-function sanitizeKind(raw: unknown): string {
-  const kind = typeof raw === 'string' ? raw.trim().toLowerCase() : 'document';
-  return ALLOWED_KINDS.has(kind) ? kind : 'document';
-}
-
-type ConflictMode = 'replace' | 'keep_both' | 'error';
-
-function sanitizeConflictMode(raw: unknown): ConflictMode {
-  if (raw === 'keep_both' || raw === 'error' || raw === 'replace') {
-    return raw;
-  }
-  return 'replace';
-}
-
 async function findMatchingCloudFiles(
   env: Env,
   userId: string,
@@ -121,7 +76,9 @@ async function resolveUniqueFilename(
   userId: string,
   appSlug: string,
   folder: string,
-  desiredFilename: string
+  desiredFilename: string,
+  now: number,
+  excludePendingId?: string
 ): Promise<string> {
   const { results } = await env.DB.prepare(
     'SELECT filename FROM cloud_files WHERE user_id = ? AND app_slug = ? AND folder = ?'
@@ -129,38 +86,43 @@ async function resolveUniqueFilename(
     .bind(userId, appSlug, folder)
     .all<{ filename: string }>();
 
-  const existingLower = new Set((results || []).map((r) => r.filename.toLowerCase()));
-  if (!existingLower.has(desiredFilename.toLowerCase())) {
-    return desiredFilename;
-  }
+  const { results: pendingResults } = await env.DB.prepare(
+    'SELECT id, filename FROM pending_uploads WHERE user_id = ? AND app_slug = ? AND folder = ? AND expires_at > ?'
+  )
+    .bind(userId, appSlug, folder, now)
+    .all<{ id: string; filename: string }>();
 
-  const lastDot = desiredFilename.lastIndexOf('.');
-  const hasExt = lastDot > 0 && lastDot < desiredFilename.length - 1;
-  const stem = hasExt ? desiredFilename.slice(0, lastDot) : desiredFilename;
-  const ext = hasExt ? desiredFilename.slice(lastDot) : '';
+  const takenNames = [
+    ...(results || []).map((r) => r.filename),
+    ...(pendingResults || []).filter((p) => p.id !== excludePendingId).map((p) => p.filename),
+  ];
 
-  for (let n = 2; n <= 9999; n++) {
-    const suffix = ` (${n})${ext}`;
-    const candidate = `${stem.slice(0, Math.max(1, 180 - suffix.length))}${suffix}`;
-    if (!existingLower.has(candidate.toLowerCase())) {
-      return candidate;
-    }
-  }
-  return `${stem.slice(0, 140)} (${crypto.randomUUID().slice(0, 8)})${ext}`;
+  return pickNonCollidingFilename(desiredFilename, takenNames);
 }
 
-function toPublicFile(row: CloudFileRow) {
-  return {
-    id: row.id,
-    appSlug: row.app_slug,
-    filename: row.filename,
-    folder: row.folder,
-    mimeType: row.mime_type,
-    sizeBytes: Number(row.size_bytes),
-    kind: row.kind,
-    createdAt: Number(row.created_at),
-    updatedAt: Number(row.updated_at),
-  };
+async function readBoundedArrayBuffer(request: Request, maxBytes: number): Promise<ArrayBuffer | null> {
+  if (!request.body) return new ArrayBuffer(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value || value.byteLength === 0) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    merged.set(c, off);
+    off += c.byteLength;
+  }
+  return merged.buffer;
 }
 
 async function getUserQuotaState(env: Env, userId: string, now: number) {
@@ -199,14 +161,20 @@ async function cleanupExpiredPendingUploads(env: Env, userId: string, now: numbe
 
   await Promise.all(
     results.map(async (row) => {
+      let abortOk = true;
       try {
         await env.CLOUD_BUCKET.resumeMultipartUpload(row.r2_key, row.r2_upload_id).abort();
-      } catch {
-        // Ignore already completed or aborted R2 multipart sessions.
+      } catch (err) {
+        const msg = String(err || '');
+        if (!/nosuchupload|not\s*found|missing|expired/i.test(msg)) {
+          abortOk = false;
+        }
       }
-      await env.DB.prepare('DELETE FROM pending_uploads WHERE id = ? AND user_id = ?')
-        .bind(row.id, userId)
-        .run();
+      if (abortOk) {
+        await env.DB.prepare('DELETE FROM pending_uploads WHERE id = ? AND user_id = ?')
+          .bind(row.id, userId)
+          .run();
+      }
     })
   );
 }
@@ -239,27 +207,43 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   if (segments.length === 1 && segments[0] === 'files' && method === 'GET') {
     const url = new URL(request.url);
     const appParam = url.searchParams.get('app');
+    const folderParam = url.searchParams.get('folder');
+    const offsetParam = Number(url.searchParams.get('offset') || 0);
+    const offset = Number.isInteger(offsetParam) && offsetParam > 0 ? offsetParam : 0;
     const search = (url.searchParams.get('search') || '').trim().toLowerCase();
 
     let sql = 'SELECT * FROM cloud_files WHERE user_id = ?';
     const args: unknown[] = [user.id];
 
-    if (appParam && appParam !== 'all' && ALLOWED_APPS.has(appParam)) {
+    if (appParam && appParam !== 'all') {
+      if (!ALLOWED_APPS.has(appParam)) {
+        return jsonResponse({ error: 'Invalid app filter' }, 400);
+      }
       sql += ' AND app_slug = ?';
       args.push(appParam);
     }
-    if (search) {
-      sql += ' AND LOWER(filename) LIKE ?';
-      args.push(`%${search}%`);
+    if (folderParam !== null) {
+      sql += ' AND folder = ?';
+      args.push(sanitizeFolder(folderParam));
     }
-    sql += ' ORDER BY updated_at DESC, filename ASC LIMIT 500';
+    if (search) {
+      const escapedSearch = search.replace(/[\\%_]/g, '\\$&');
+      sql += " AND LOWER(filename) LIKE ? ESCAPE '\\'";
+      args.push(`%${escapedSearch}%`);
+    }
+    sql += ' ORDER BY updated_at DESC, filename ASC LIMIT 501 OFFSET ?';
+    args.push(offset);
 
     const { results } = await env.DB.prepare(sql).bind(...args).all<CloudFileRow>();
+    const rows = results || [];
+    const hasMore = rows.length > 500;
+    const sliced = hasMore ? rows.slice(0, 500) : rows;
     const quota = await getUserQuotaState(env, user.id, now);
 
     return jsonResponse({
-      files: (results || []).map(toPublicFile),
+      files: sliced.map(toPublicFile),
       quota,
+      hasMore,
     });
   }
 
@@ -271,10 +255,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     segments[2] === 'init' &&
     method === 'POST'
   ) {
-    let body: Record<string, unknown>;
-    try {
-      body = (await request.json()) as Record<string, unknown>;
-    } catch {
+    const body = await readJsonObject(request);
+    if (!body) {
       return jsonResponse({ error: 'Invalid JSON request body' }, 400);
     }
 
@@ -283,10 +265,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     const folder = sanitizeFolder(body.folder);
     const kind = sanitizeKind(body.kind);
     const conflictMode = sanitizeConflictMode(body.conflictMode);
-    const mimeType =
-      typeof body.mimeType === 'string' && body.mimeType.trim()
-        ? body.mimeType.trim().slice(0, 128)
-        : 'application/octet-stream';
+    const mimeType = sanitizeMimeType(body.mimeType);
     const expectedBytes = Number(body.sizeBytes);
 
     if (!Number.isFinite(expectedBytes) || !Number.isInteger(expectedBytes) || expectedBytes <= 0) {
@@ -306,14 +285,21 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
 
     const filename =
-      conflictMode === 'keep_both' && existingMatches.length > 0
-        ? await resolveUniqueFilename(env, user.id, appSlug, folder, requestedFilename)
+      conflictMode === 'keep_both'
+        ? await resolveUniqueFilename(env, user.id, appSlug, folder, requestedFilename, now)
         : requestedFilename;
 
-    const replaceableBytes =
-      conflictMode === 'replace'
-        ? existingMatches.reduce((sum, row) => sum + Number(row.size_bytes || 0), 0)
-        : 0;
+    let replaceableBytes = 0;
+    if (conflictMode === 'replace' && existingMatches.length > 0) {
+      const existingPendingReplace = await env.DB.prepare(
+        'SELECT id FROM pending_uploads WHERE user_id = ? AND app_slug = ? AND folder = ? AND LOWER(filename) = LOWER(?) AND expires_at > ? LIMIT 1'
+      )
+        .bind(user.id, appSlug, folder, requestedFilename, now)
+        .first<{ id: string }>();
+      if (!existingPendingReplace) {
+        replaceableBytes = existingMatches.reduce((sum, row) => sum + Number(row.size_bytes || 0), 0);
+      }
+    }
 
     const quota = await getUserQuotaState(env, user.id, now);
     if (quota.usedBytes + quota.reservedBytes - replaceableBytes + expectedBytes > quota.quotaBytes) {
@@ -336,31 +322,37 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       customMetadata: {
         userId: user.id,
         appSlug,
-        filename,
+        // Encode filename so R2 header metadata handles non-ASCII names cleanly.
+        filename: encodeURIComponent(filename),
       },
     });
 
-    await env.DB.prepare(
-      `INSERT INTO pending_uploads
-       (id, user_id, file_id, app_slug, filename, folder, mime_type, kind, expected_bytes, r2_key, r2_upload_id, parts_json, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`
-    )
-      .bind(
-        uploadId,
-        user.id,
-        fileId,
-        appSlug,
-        filename,
-        folder,
-        mimeType,
-        kind,
-        expectedBytes,
-        r2Key,
-        multipart.uploadId,
-        now + UPLOAD_TTL_SECONDS,
-        now
+    try {
+      await env.DB.prepare(
+        `INSERT INTO pending_uploads
+         (id, user_id, file_id, app_slug, filename, folder, mime_type, kind, expected_bytes, r2_key, r2_upload_id, parts_json, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`
       )
-      .run();
+        .bind(
+          uploadId,
+          user.id,
+          fileId,
+          appSlug,
+          filename,
+          folder,
+          mimeType,
+          kind,
+          expectedBytes,
+          r2Key,
+          multipart.uploadId,
+          now + UPLOAD_TTL_SECONDS,
+          now
+        )
+        .run();
+    } catch (err) {
+      await multipart.abort().catch(() => {});
+      return jsonResponse({ error: `Failed initializing upload session: ${String(err)}` }, 500);
+    }
 
     return jsonResponse(
       {
@@ -389,52 +381,94 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       return jsonResponse({ error: 'partNumber must be an integer between 1 and 10000' }, 400);
     }
 
-    const pending = await env.DB.prepare(
+    const pendingInitial = await env.DB.prepare(
       'SELECT * FROM pending_uploads WHERE id = ? AND user_id = ? AND expires_at > ?'
     )
       .bind(uploadId, user.id, now)
       .first<PendingUploadRow>();
-    if (!pending) {
+    if (!pendingInitial) {
       return jsonResponse({ error: 'Upload session not found or expired' }, 404);
     }
 
-    const contentLength = Number(request.headers.get('Content-Length') || 0);
-    if (contentLength > MAX_CHUNK_BYTES) {
+    const contentLengthHeader = request.headers.get('Content-Length');
+    if (contentLengthHeader !== null && Number(contentLengthHeader) > MAX_CHUNK_BYTES) {
       return jsonResponse({ error: 'Chunk size exceeds 16 MiB per request limit' }, 413);
     }
 
-    const partBuf = await request.arrayBuffer();
-    if (partBuf.byteLength === 0 || partBuf.byteLength > MAX_CHUNK_BYTES) {
+    const partBuf = await readBoundedArrayBuffer(request, MAX_CHUNK_BYTES);
+    if (partBuf === null) {
+      return jsonResponse({ error: 'Chunk size exceeds 16 MiB per request limit' }, 413);
+    }
+    if (partBuf.byteLength === 0) {
       return jsonResponse({ error: 'Invalid chunk byte size' }, 400);
     }
 
-    let existingParts: StoredPartInfo[] = [];
+    const checkExistingFit = (partsList: StoredPartInfo[], expectedTotal: number) => {
+      const accumulatedOther = partsList
+        .filter((p) => p.partNumber !== partNumber)
+        .reduce((acc, p) => acc + p.size, 0);
+      return accumulatedOther + partBuf.byteLength <= expectedTotal;
+    };
+
+    let initialParts: StoredPartInfo[] = [];
     try {
-      existingParts = JSON.parse(pending.parts_json || '[]') as StoredPartInfo[];
+      initialParts = JSON.parse(pendingInitial.parts_json || '[]') as StoredPartInfo[];
     } catch {
-      existingParts = [];
+      initialParts = [];
     }
-    const accumulatedOther = existingParts
-      .filter((p) => p.partNumber !== partNumber)
-      .reduce((acc, p) => acc + p.size, 0);
-    if (accumulatedOther + partBuf.byteLength > pending.expected_bytes) {
+    if (!checkExistingFit(initialParts, pendingInitial.expected_bytes)) {
       return jsonResponse({ error: 'Uploaded chunks exceed declared sizeBytes' }, 413);
     }
 
-    const multipart = env.CLOUD_BUCKET.resumeMultipartUpload(pending.r2_key, pending.r2_upload_id);
+    const multipart = env.CLOUD_BUCKET.resumeMultipartUpload(pendingInitial.r2_key, pendingInitial.r2_upload_id);
     const uploadedPart = await multipart.uploadPart(partNumber, partBuf);
 
-    const nextParts = existingParts.filter((p) => p.partNumber !== partNumber);
-    nextParts.push({
-      partNumber: uploadedPart.partNumber,
-      etag: uploadedPart.etag,
-      size: partBuf.byteLength,
-    });
-    nextParts.sort((a, b) => a.partNumber - b.partNumber);
+    // Compare-and-swap parts_json so concurrent PUT /part requests never lose sibling ETags.
+    let casSaved = false;
+    let currentPending: PendingUploadRow | null = pendingInitial;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (!currentPending) break;
+      let existingParts: StoredPartInfo[] = [];
+      try {
+        existingParts = JSON.parse(currentPending.parts_json || '[]') as StoredPartInfo[];
+      } catch {
+        existingParts = [];
+      }
+      if (!checkExistingFit(existingParts, currentPending.expected_bytes)) {
+        return jsonResponse({ error: 'Uploaded chunks exceed declared sizeBytes' }, 413);
+      }
+      if (attempt > 0) {
+        const prevSamePart = existingParts.find((p) => p.partNumber === partNumber);
+        if (prevSamePart && prevSamePart.etag !== uploadedPart.etag) {
+          return jsonResponse({ error: 'Upload part changed concurrently; please retry chunk' }, 409);
+        }
+      }
+      const nextParts = existingParts.filter((p) => p.partNumber !== partNumber);
+      nextParts.push({
+        partNumber: uploadedPart.partNumber,
+        etag: uploadedPart.etag,
+        size: partBuf.byteLength,
+      });
+      nextParts.sort((a, b) => a.partNumber - b.partNumber);
 
-    await env.DB.prepare('UPDATE pending_uploads SET parts_json = ? WHERE id = ? AND user_id = ?')
-      .bind(JSON.stringify(nextParts), uploadId, user.id)
-      .run();
+      const casRes = await env.DB.prepare(
+        'UPDATE pending_uploads SET parts_json = ? WHERE id = ? AND user_id = ? AND parts_json = ? AND expires_at > ?'
+      )
+        .bind(JSON.stringify(nextParts), uploadId, user.id, currentPending.parts_json, now)
+        .run();
+      if (casRes.meta && casRes.meta.changes === 1) {
+        casSaved = true;
+        break;
+      }
+      currentPending = await env.DB.prepare(
+        'SELECT * FROM pending_uploads WHERE id = ? AND user_id = ? AND expires_at > ?'
+      )
+        .bind(uploadId, user.id, now)
+        .first<PendingUploadRow>();
+    }
+    if (!casSaved) {
+      return jsonResponse({ error: 'Upload session changed concurrently; please retry chunk' }, 409);
+    }
 
     return jsonResponse({
       partNumber: uploadedPart.partNumber,
@@ -451,14 +485,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     segments[2] === 'complete' &&
     method === 'POST'
   ) {
-    let body: { uploadId?: unknown; conflictMode?: unknown };
-    try {
-      body = (await request.json()) as { uploadId?: unknown; conflictMode?: unknown };
-    } catch {
+    const body = await readJsonObject(request);
+    if (!body) {
       return jsonResponse({ error: 'Invalid JSON request body' }, 400);
     }
 
-    const uploadId = typeof body.uploadId === 'string' ? body.uploadId : '';
+    const uploadId = typeof body.uploadId === 'string' ? body.uploadId.trim() : '';
     if (!uploadId) {
       return jsonResponse({ error: 'uploadId is required' }, 400);
     }
@@ -479,8 +511,18 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     } catch {
       parts = [];
     }
+    parts.sort((a, b) => a.partNumber - b.partNumber);
     if (parts.length === 0) {
       return jsonResponse({ error: 'No parts uploaded yet' }, 400);
+    }
+    if (parts.length > 1) {
+      const tooSmallNonFinal = parts.slice(0, -1).find((p) => Number(p.size || 0) < MIN_MULTIPART_PART_BYTES);
+      if (tooSmallNonFinal) {
+        return jsonResponse(
+          { error: `Multipart part ${tooSmallNonFinal.partNumber} is below the 5 MiB minimum for non-final parts` },
+          400
+        );
+      }
     }
 
     const actualSize = parts.reduce((sum, p) => sum + Number(p.size || 0), 0);
@@ -513,7 +555,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     const finalFilename =
       conflictMode === 'keep_both' && existingMatches.length > 0
-        ? await resolveUniqueFilename(env, user.id, pending.app_slug, pending.folder, pending.filename)
+        ? await resolveUniqueFilename(env, user.id, pending.app_slug, pending.folder, pending.filename, now, uploadId)
         : pending.filename;
 
     // Complete new R2 object BEFORE swapping D1 pointers or deleting older versions so failures never lose existing data.
@@ -528,49 +570,34 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
 
     const shouldReplace = conflictMode === 'replace' && existingMatches.length > 0;
+    const primary = shouldReplace ? existingMatches[0] : null;
+    const dupMatches = shouldReplace ? existingMatches.slice(1) : [];
     const oldBytes = shouldReplace
       ? existingMatches.reduce((sum, row) => sum + Number(row.size_bytes || 0), 0)
       : 0;
-    const deltaBytes = actualSize - oldBytes;
+    const oldR2Keys = shouldReplace
+      ? existingMatches.map((row) => row.r2_key).filter((k) => Boolean(k) && k !== pending.r2_key)
+      : [];
 
-    if (deltaBytes > 0) {
-      const quotaUpdate = await env.DB.prepare(
-        `UPDATE users
-         SET used_bytes = used_bytes + ?, updated_at = ?
-         WHERE id = ? AND used_bytes + ? <= quota_bytes`
-      )
-        .bind(deltaBytes, now, user.id, deltaBytes)
-        .run();
-
-      if (!quotaUpdate.meta || quotaUpdate.meta.changes !== 1) {
-        await env.CLOUD_BUCKET.delete(pending.r2_key).catch(() => {});
-        await env.DB.prepare('DELETE FROM pending_uploads WHERE id = ? AND user_id = ?')
-          .bind(uploadId, user.id)
-          .run();
-        const quota = await getUserQuotaState(env, user.id, now);
-        return jsonResponse({ error: 'Cloud storage quota exceeded (512 MB limit)', ...quota }, 413);
-      }
-    } else if (deltaBytes < 0) {
-      await env.DB.prepare(
-        'UPDATE users SET used_bytes = MAX(0, used_bytes - ?), updated_at = ? WHERE id = ?'
-      )
-        .bind(Math.abs(deltaBytes), now, user.id)
-        .run();
-    }
-
-    let resultFileId = pending.file_id;
-    let replaced = false;
+    let resultFileId = primary ? primary.id : pending.file_id;
+    let replaced = shouldReplace;
 
     try {
-      if (shouldReplace) {
-        replaced = true;
-        const primary = existingMatches[0];
-        resultFileId = primary.id;
+      const recalcUsedStmt = env.DB.prepare(
+        `UPDATE users
+         SET used_bytes = (SELECT COALESCE(SUM(size_bytes), 0) FROM cloud_files WHERE user_id = ?), updated_at = ?
+         WHERE id = ?`
+      ).bind(user.id, now, user.id);
+
+      let batchRes: D1Result[];
+      if (shouldReplace && primary) {
         const stmts: D1PreparedStatement[] = [
           env.DB.prepare(
             `UPDATE cloud_files
              SET filename = ?, mime_type = ?, size_bytes = ?, r2_key = ?, etag = ?, kind = ?, updated_at = ?
-             WHERE id = ? AND user_id = ?`
+             WHERE id = ? AND user_id = ?
+               AND EXISTS (SELECT 1 FROM pending_uploads WHERE id = ? AND user_id = ? AND expires_at > ?)
+               AND ((SELECT COALESCE(SUM(size_bytes), 0) FROM cloud_files WHERE user_id = ?) - ? + ?) <= (SELECT quota_bytes FROM users WHERE id = ?)`
           ).bind(
             finalFilename,
             pending.mime_type,
@@ -580,25 +607,33 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             pending.kind,
             now,
             primary.id,
+            user.id,
+            uploadId,
+            user.id,
+            now,
+            user.id,
+            oldBytes,
+            actualSize,
             user.id
           ),
-          ...existingMatches
-            .slice(1)
-            .map((dup) =>
-              env.DB.prepare('DELETE FROM cloud_files WHERE id = ? AND user_id = ?').bind(dup.id, user.id)
-            ),
+          ...dupMatches.map((dup) =>
+            env.DB.prepare('DELETE FROM cloud_files WHERE id = ? AND user_id = ?').bind(dup.id, user.id)
+          ),
           env.DB.prepare('DELETE FROM pending_uploads WHERE id = ? AND user_id = ?').bind(
             uploadId,
             user.id
           ),
+          recalcUsedStmt,
         ];
-        await env.DB.batch(stmts);
+        batchRes = await env.DB.batch(stmts);
       } else {
-        await env.DB.batch([
+        batchRes = await env.DB.batch([
           env.DB.prepare(
             `INSERT INTO cloud_files
              (id, user_id, app_slug, filename, folder, mime_type, size_bytes, r2_key, etag, kind, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+             WHERE EXISTS (SELECT 1 FROM pending_uploads WHERE id = ? AND user_id = ? AND expires_at > ?)
+               AND ((SELECT COALESCE(SUM(size_bytes), 0) FROM cloud_files WHERE user_id = ?) + ?) <= (SELECT quota_bytes FROM users WHERE id = ?)`
           ).bind(
             pending.file_id,
             user.id,
@@ -611,40 +646,65 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             r2Object.etag || null,
             pending.kind,
             now,
-            now
+            now,
+            uploadId,
+            user.id,
+            now,
+            user.id,
+            actualSize,
+            user.id
           ),
           env.DB.prepare('DELETE FROM pending_uploads WHERE id = ? AND user_id = ?').bind(
             uploadId,
             user.id
           ),
+          recalcUsedStmt,
         ]);
       }
-    } catch (err) {
-      if (deltaBytes > 0) {
-        await env.DB.prepare(
-          'UPDATE users SET used_bytes = MAX(0, used_bytes - ?), updated_at = ? WHERE id = ?'
-        )
-          .bind(deltaBytes, now, user.id)
+
+      if (!batchRes[0]?.meta || batchRes[0].meta.changes !== 1) {
+        const committedPeer = await env.DB.prepare('SELECT id FROM cloud_files WHERE r2_key = ?')
+          .bind(pending.r2_key)
+          .first<{ id: string }>();
+        if (committedPeer) {
+          return jsonResponse({ error: 'Upload session not found or expired' }, 404);
+        }
+        await env.CLOUD_BUCKET.delete(pending.r2_key).catch(() => {});
+        await env.DB.prepare('DELETE FROM pending_uploads WHERE id = ? AND user_id = ?')
+          .bind(uploadId, user.id)
           .run()
           .catch(() => {});
-      } else if (deltaBytes < 0) {
-        await env.DB.prepare(
-          'UPDATE users SET used_bytes = used_bytes + ?, updated_at = ? WHERE id = ?'
-        )
-          .bind(Math.abs(deltaBytes), now, user.id)
-          .run()
-          .catch(() => {});
+        const quota = await getUserQuotaState(env, user.id, now);
+        if (quota.usedBytes - oldBytes + actualSize > quota.quotaBytes) {
+          return jsonResponse({ error: 'Cloud storage quota exceeded (512 MB limit)', ...quota }, 413);
+        }
+        return jsonResponse({ error: 'Upload could not be finalized because target state changed; please retry' }, 409);
       }
-      await env.CLOUD_BUCKET.delete(pending.r2_key).catch(() => {});
+    } catch (err) {
+      await env.DB.prepare(
+        `UPDATE users
+         SET used_bytes = (SELECT COALESCE(SUM(size_bytes), 0) FROM cloud_files WHERE user_id = ?), updated_at = ?
+         WHERE id = ?`
+      )
+        .bind(user.id, now, user.id)
+        .run()
+        .catch(() => {});
+      const committedPeer = await env.DB.prepare('SELECT id FROM cloud_files WHERE r2_key = ?')
+        .bind(pending.r2_key)
+        .first<{ id: string }>()
+        .catch(() => null);
+      if (!committedPeer) {
+        await env.DB.prepare('DELETE FROM pending_uploads WHERE id = ? AND user_id = ?')
+          .bind(uploadId, user.id)
+          .run()
+          .catch(() => {});
+        await env.CLOUD_BUCKET.delete(pending.r2_key).catch(() => {});
+      }
       return jsonResponse({ error: `Failed committing cloud file metadata: ${String(err)}` }, 500);
     }
 
-    if (shouldReplace) {
-      await Promise.all(
-        existingMatches
-          .filter((row) => row.r2_key !== pending.r2_key)
-          .map((row) => env.CLOUD_BUCKET.delete(row.r2_key).catch(() => {}))
-      );
+    if (shouldReplace && oldR2Keys.length > 0) {
+      await Promise.all(oldR2Keys.map((key) => env.CLOUD_BUCKET.delete(key).catch(() => {})));
     }
 
     const createdFile = await env.DB.prepare(
@@ -672,13 +732,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     segments[2] === 'abort' &&
     method === 'POST'
   ) {
-    let body: { uploadId?: unknown };
-    try {
-      body = (await request.json()) as { uploadId?: unknown };
-    } catch {
+    const body = await readJsonObject(request);
+    if (!body) {
       return jsonResponse({ error: 'Invalid JSON request body' }, 400);
     }
-    const uploadId = typeof body.uploadId === 'string' ? body.uploadId : '';
+    const uploadId = typeof body.uploadId === 'string' ? body.uploadId.trim() : '';
+    if (!uploadId) {
+      return jsonResponse({ error: 'uploadId is required' }, 400);
+    }
     const pending = await env.DB.prepare(
       'SELECT * FROM pending_uploads WHERE id = ? AND user_id = ?'
     )
@@ -695,8 +756,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     return jsonResponse({ ok: true });
   }
 
-  // GET /api/cloud/files/:id/content
-  if (segments.length === 3 && segments[0] === 'files' && segments[2] === 'content' && method === 'GET') {
+  // GET | HEAD /api/cloud/files/:id/content
+  if (
+    segments.length === 3 &&
+    segments[0] === 'files' &&
+    segments[2] === 'content' &&
+    (method === 'GET' || method === 'HEAD')
+  ) {
     const fileId = segments[1];
     const row = await env.DB.prepare('SELECT * FROM cloud_files WHERE id = ? AND user_id = ?')
       .bind(fileId, user.id)
@@ -711,19 +777,25 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
 
     const url = new URL(request.url);
-    const disposition = url.searchParams.get('inline') === '1' ? 'inline' : 'attachment';
-    const safeQuoted = row.filename.replace(/["\\\r\n]/g, '_');
+    const wantsInline = url.searchParams.get('inline') === '1';
+    const disposition = wantsInline && isSafeInlineMimeType(row.mime_type) ? 'inline' : 'attachment';
+    const headers = {
+      'Content-Type': sanitizeMimeType(row.mime_type),
+      'Content-Length': String(row.size_bytes),
+      'Content-Disposition': buildContentDisposition(disposition, row.filename),
+      'Content-Security-Policy': "sandbox; default-src 'none'",
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'X-Frame-Options': 'DENY',
+    };
 
-    return new Response(r2Object.body, {
-      status: 200,
-      headers: {
-        'Content-Type': row.mime_type || 'application/octet-stream',
-        'Content-Length': String(row.size_bytes),
-        'Content-Disposition': `${disposition}; filename="${safeQuoted}"`,
-        'Cache-Control': 'private, no-store',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    });
+    if (method === 'HEAD') {
+      await r2Object.body.cancel().catch(() => {});
+      return new Response(null, { status: 200, headers });
+    }
+
+    return new Response(r2Object.body, { status: 200, headers });
   }
 
   // PATCH /api/cloud/files/:id
@@ -736,15 +808,22 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       return jsonResponse({ error: 'File not found' }, 404);
     }
 
-    let body: { filename?: unknown; folder?: unknown };
-    try {
-      body = (await request.json()) as { filename?: unknown; folder?: unknown };
-    } catch {
+    const body = await readJsonObject(request);
+    if (!body) {
       return jsonResponse({ error: 'Invalid JSON request body' }, 400);
     }
 
-    const nextFilename =
-      body.filename !== undefined ? sanitizeFilename(body.filename) : existing.filename;
+    let nextFilename = existing.filename;
+    if (body.filename !== undefined) {
+      if (typeof body.filename !== 'string') {
+        return jsonResponse({ error: 'Filename must be a non-empty string' }, 400);
+      }
+      const trimmed = body.filename.replace(/[\x00-\x1f\x7f]/g, '').replace(/[\\/:*?"<>|]+/g, '_').trim();
+      if (!trimmed || /^\.+$/.test(trimmed)) {
+        return jsonResponse({ error: 'Filename cannot be empty' }, 400);
+      }
+      nextFilename = sanitizeFilename(trimmed);
+    }
     const nextFolder = body.folder !== undefined ? sanitizeFolder(body.folder) : existing.folder;
 
     const collision = await env.DB.prepare(
@@ -784,14 +863,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       return jsonResponse({ error: 'File not found' }, 404);
     }
 
-    await env.CLOUD_BUCKET.delete(existing.r2_key);
-
-    await env.DB.batch([
+    const delBatch = await env.DB.batch([
       env.DB.prepare('DELETE FROM cloud_files WHERE id = ? AND user_id = ?').bind(fileId, user.id),
       env.DB.prepare(
-        'UPDATE users SET used_bytes = MAX(0, used_bytes - ?), updated_at = ? WHERE id = ?'
-      ).bind(existing.size_bytes, now, user.id),
+        `UPDATE users
+         SET used_bytes = (SELECT COALESCE(SUM(size_bytes), 0) FROM cloud_files WHERE user_id = ?), updated_at = ?
+         WHERE id = ?`
+      ).bind(user.id, now, user.id),
     ]);
+    if (!delBatch[0]?.meta || delBatch[0].meta.changes !== 1) {
+      return jsonResponse({ error: 'File not found' }, 404);
+    }
+
+    await env.CLOUD_BUCKET.delete(existing.r2_key).catch(() => {});
 
     const quota = await getUserQuotaState(env, user.id, now);
     return jsonResponse({ ok: true, deletedId: fileId, quota });

@@ -100,7 +100,7 @@
                           <div class="text-secondary small" id="encFileSize">0 KB</div>
                         </div>
                       </div>
-                      <button type="button" class="btn btn-sm btn-outline-secondary" id="btnChangeEncFile">
+                      <button type="button" class="btn btn-sm btn-outline-secondary" id="btnChangeEncFile" aria-label="Change file to encrypt" title="Change file">
                         <i class="bi bi-x-lg"></i>
                       </button>
                     </div>
@@ -109,16 +109,16 @@
                   <!-- Password Input Section -->
                   <div class="row g-3 mb-4">
                     <div class="col-md-6">
-                      <label class="form-label text-white small fw-bold">Encryption Password</label>
+                      <label for="encPassword" class="form-label text-white small fw-bold">Encryption Password</label>
                       <div class="input-group">
                         <input type="password" id="encPassword" class="form-control font-monospace" placeholder="Enter secure passphrase...">
-                        <button class="btn btn-outline-secondary" type="button" id="btnToggleEncPass">
+                        <button class="btn btn-outline-secondary" type="button" id="btnToggleEncPass" aria-label="Toggle encryption password visibility" title="Toggle password visibility">
                           <i class="bi bi-eye"></i>
                         </button>
                       </div>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label text-white small fw-bold">Confirm Password</label>
+                      <label for="encPasswordConfirm" class="form-label text-white small fw-bold">Confirm Password</label>
                       <input type="password" id="encPasswordConfirm" class="form-control font-monospace" placeholder="Re-enter passphrase...">
                     </div>
                   </div>
@@ -186,7 +186,7 @@
                           <div class="text-secondary small" id="decFileSize">0 KB</div>
                         </div>
                       </div>
-                      <button type="button" class="btn btn-sm btn-outline-secondary" id="btnChangeDecFile">
+                      <button type="button" class="btn btn-sm btn-outline-secondary" id="btnChangeDecFile" aria-label="Change file to decrypt" title="Change file">
                         <i class="bi bi-x-lg"></i>
                       </button>
                     </div>
@@ -194,10 +194,10 @@
 
                   <!-- Password Input -->
                   <div class="mb-4">
-                    <label class="form-label text-white small fw-bold">Decryption Password</label>
+                    <label for="decPassword" class="form-label text-white small fw-bold">Decryption Password</label>
                     <div class="input-group">
                       <input type="password" id="decPassword" class="form-control font-monospace" placeholder="Enter original password...">
-                      <button class="btn btn-outline-secondary" type="button" id="btnToggleDecPass">
+                      <button class="btn btn-outline-secondary" type="button" id="btnToggleDecPass" aria-label="Toggle decryption password visibility" title="Toggle password visibility">
                         <i class="bi bi-eye"></i>
                       </button>
                     </div>
@@ -294,28 +294,18 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
-    // BINARY FORMAT SPECIFICATION FOR .enc:
-    // [0..3]: Magic 4 bytes: 'ENC1' (0x45, 0x4E, 0x43, 0x31)
-    // [4..19]: Salt 16 bytes (PBKDF2)
-    // [20..31]: IV 12 bytes (AES-GCM)
-    // [32..33]: FileName Length (Uint16 big endian)
-    // [34..34+len-1]: Original File Name (UTF-8 bytes)
-    // [rest]: Ciphertext + 16-byte GCM authentication tag
-
-    const MAGIC = new Uint8Array([0x45, 0x4E, 0x43, 0x31]); // 'ENC1'
-
-    const formatBytes = (bytes) => {
-      if (bytes === 0) return '0 Bytes';
-      const k = 1024;
-      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    };
+  <script type="module">
+    import {
+      encryptBytesToContainer,
+      decryptContainerBytes,
+      inferDecryptedMimeType,
+    } from '../assets/js/core/crypto-stego-core.js';
+    import { formatBytes } from '../assets/js/core/encoding-core.js';
 
     // DOM ELEMENTS - ENCRYPT
     const dropzoneEncrypt = document.getElementById('dropzoneEncrypt');
@@ -357,6 +347,8 @@
     let currentDecFile = null;
     let encBlobUrl = null;
     let decBlobUrl = null;
+    let encOpSeq = 0;
+    let decOpSeq = 0;
 
     // Toggle password view
     btnToggleEncPass.addEventListener('click', () => {
@@ -373,24 +365,39 @@
 
     // Encrypt file select
     function setEncFile(file) {
+      encOpSeq++;
+      if (encBlobUrl) {
+        URL.revokeObjectURL(encBlobUrl);
+        encBlobUrl = null;
+      }
       currentEncFile = file;
       encFileName.textContent = file.name;
       encFileSize.textContent = formatBytes(file.size);
       dropzoneEncrypt.classList.add('d-none');
       fileBoxEncrypt.classList.remove('d-none');
+      encProgressBox.classList.add('d-none');
       encResultBox.classList.add('d-none');
       validateEncInputs();
     }
 
     fileInputEncrypt.addEventListener('change', (e) => {
       if (e.target.files.length > 0) setEncFile(e.target.files[0]);
+      fileInputEncrypt.value = '';
     });
 
+    window.wireFileDropzone(dropzoneEncrypt, null, (files) => setEncFile(files[0]));
+
     btnChangeEncFile.addEventListener('click', () => {
+      encOpSeq++;
+      if (encBlobUrl) {
+        URL.revokeObjectURL(encBlobUrl);
+        encBlobUrl = null;
+      }
       currentEncFile = null;
       fileInputEncrypt.value = '';
       dropzoneEncrypt.classList.remove('d-none');
       fileBoxEncrypt.classList.add('d-none');
+      encProgressBox.classList.add('d-none');
       encResultBox.classList.add('d-none');
       validateEncInputs();
     });
@@ -408,6 +415,11 @@
 
     // Decrypt file select
     function setDecFile(file) {
+      decOpSeq++;
+      if (decBlobUrl) {
+        URL.revokeObjectURL(decBlobUrl);
+        decBlobUrl = null;
+      }
       currentDecFile = file;
       decFileName.textContent = file.name;
       decFileSize.textContent = formatBytes(file.size);
@@ -422,9 +434,17 @@
 
     fileInputDecrypt.addEventListener('change', (e) => {
       if (e.target.files.length > 0) setDecFile(e.target.files[0]);
+      fileInputDecrypt.value = '';
     });
 
+    window.wireFileDropzone(dropzoneDecrypt, null, (files) => setDecFile(files[0]));
+
     btnChangeDecFile.addEventListener('click', () => {
+      decOpSeq++;
+      if (decBlobUrl) {
+        URL.revokeObjectURL(decBlobUrl);
+        decBlobUrl = null;
+      }
       currentDecFile = null;
       fileInputDecrypt.value = '';
       dropzoneDecrypt.classList.remove('d-none');
@@ -442,35 +462,11 @@
 
     decPassword.addEventListener('input', validateDecInputs);
 
-    // Crypto key derivation helper
-    async function deriveKey(password, salt, iterations = 100000) {
-      const enc = new TextEncoder();
-      const passKey = await window.crypto.subtle.importKey(
-        'raw',
-        enc.encode(password),
-        'PBKDF2',
-        false,
-        ['deriveKey']
-      );
-
-      return await window.crypto.subtle.deriveKey(
-        {
-          name: 'PBKDF2',
-          salt: salt,
-          iterations: iterations,
-          hash: 'SHA-256'
-        },
-        passKey,
-        { name: 'AES-GCM', length: 256 },
-        false,
-        ['encrypt', 'decrypt']
-      );
-    }
-
     // START ENCRYPTION
     btnStartEncrypt.addEventListener('click', async () => {
       if (!currentEncFile || encPassword.value !== encPasswordConfirm.value) return;
 
+      const opSeq = ++encOpSeq;
       btnStartEncrypt.disabled = true;
       encProgressBox.classList.remove('d-none');
       encResultBox.classList.add('d-none');
@@ -480,48 +476,14 @@
 
       try {
         const fileBuffer = await currentEncFile.arrayBuffer();
-
-        encProgressBar.style.width = '35%';
-        encProgressPercent.textContent = '35%';
-        encProgressStatus.textContent = 'Generating crypto salt & IV...';
-
-        const salt = window.crypto.getRandomValues(new Uint8Array(16));
-        const iv = window.crypto.getRandomValues(new Uint8Array(12));
+        if (opSeq !== encOpSeq || !currentEncFile) return;
 
         encProgressBar.style.width = '55%';
         encProgressPercent.textContent = '55%';
-        encProgressStatus.textContent = 'Deriving 256-bit AES key (PBKDF2 100k)...';
+        encProgressStatus.textContent = 'Deriving key & encrypting (AES-256-GCM)...';
 
-        const aesKey = await deriveKey(encPassword.value, salt);
-
-        encProgressBar.style.width = '75%';
-        encProgressPercent.textContent = '75%';
-        encProgressStatus.textContent = 'Encrypting data with AES-GCM...';
-
-        const ciphertext = await window.crypto.subtle.encrypt(
-          { name: 'AES-GCM', iv: iv },
-          aesKey,
-          fileBuffer
-        );
-
-        encProgressBar.style.width = '90%';
-        encProgressPercent.textContent = '90%';
-        encProgressStatus.textContent = 'Compiling encrypted container...';
-
-        // Prepare File Name bytes
-        const nameBytes = new TextEncoder().encode(currentEncFile.name);
-        const nameLen = nameBytes.length;
-
-        // Container: Magic (4) + Salt (16) + IV (12) + NameLen (2) + NameBytes (len) + Ciphertext
-        const totalSize = 4 + 16 + 12 + 2 + nameLen + ciphertext.byteLength;
-        const container = new Uint8Array(totalSize);
-
-        container.set(MAGIC, 0);
-        container.set(salt, 4);
-        container.set(iv, 20);
-        new DataView(container.buffer).setUint16(32, nameLen, false);
-        container.set(nameBytes, 34);
-        container.set(new Uint8Array(ciphertext), 34 + nameLen);
+        const container = await encryptBytesToContainer(fileBuffer, currentEncFile.name, encPassword.value);
+        if (opSeq !== encOpSeq || !currentEncFile) return;
 
         encProgressBar.style.width = '100%';
         encProgressPercent.textContent = '100%';
@@ -534,15 +496,17 @@
         const outName = `${currentEncFile.name}.enc`;
         btnDownloadEncrypted.href = encBlobUrl;
         btnDownloadEncrypted.download = outName;
-        encResultInfo.textContent = `${outName} (${formatBytes(totalSize)}) encrypted with AES-256-GCM.`;
+        encResultInfo.textContent = `${outName} (${formatBytes(container.byteLength)}) encrypted with AES-256-GCM.`;
 
         encProgressBox.classList.add('d-none');
         encResultBox.classList.remove('d-none');
       } catch (err) {
+        if (opSeq !== encOpSeq) return;
         console.error('Encryption failed:', err);
+        encProgressBox.classList.add('d-none');
         alert('Encryption failed: ' + err.message);
       } finally {
-        btnStartEncrypt.disabled = false;
+        validateEncInputs();
       }
     });
 
@@ -550,70 +514,34 @@
     btnStartDecrypt.addEventListener('click', async () => {
       if (!currentDecFile || !decPassword.value) return;
 
+      const opSeq = ++decOpSeq;
       btnStartDecrypt.disabled = true;
       decErrorAlert.classList.add('d-none');
       decResultBox.classList.add('d-none');
 
       try {
         const encBuffer = await currentDecFile.arrayBuffer();
-        if (encBuffer.byteLength < 34 + 16) {
-          throw new Error('File is too short to be a valid encrypted container.');
-        }
-
-        const dataView = new DataView(encBuffer);
-        const headerBytes = new Uint8Array(encBuffer, 0, 4);
-        const isEnc1 = headerBytes[0] === 0x45 && headerBytes[1] === 0x4E && headerBytes[2] === 0x43 && headerBytes[3] === 0x31;
-        if (!isEnc1) {
-          throw new Error('Invalid file format. Magic header "ENC1" not found.');
-        }
-
-        const salt = new Uint8Array(encBuffer, 4, 16);
-        const iv = new Uint8Array(encBuffer, 20, 12);
-        const nameLen = dataView.getUint16(32, false);
-
-        if (encBuffer.byteLength < 34 + nameLen + 16) {
-          throw new Error('Corrupted container header.');
-        }
-
-        const nameBytes = new Uint8Array(encBuffer, 34, nameLen);
-        const originalName = new TextDecoder().decode(nameBytes);
-        const ciphertext = new Uint8Array(encBuffer, 34 + nameLen);
-
-        // Derive Key
-        const aesKey = await deriveKey(decPassword.value, salt);
-
-        // Decrypt
-        const decryptedBuffer = await window.crypto.subtle.decrypt(
-          { name: 'AES-GCM', iv: iv },
-          aesKey,
-          ciphertext
-        );
+        if (opSeq !== decOpSeq || !currentDecFile) return;
+        const { originalName, data } = await decryptContainerBytes(encBuffer, decPassword.value);
+        if (opSeq !== decOpSeq || !currentDecFile) return;
 
         if (decBlobUrl) URL.revokeObjectURL(decBlobUrl);
-        const blob = new Blob([decBufferOrBlob(decryptedBuffer, originalName)]);
+        const blob = new Blob([data], { type: inferDecryptedMimeType(originalName) });
         decBlobUrl = URL.createObjectURL(blob);
 
         btnDownloadDecrypted.href = decBlobUrl;
         btnDownloadDecrypted.download = originalName;
-        decResultInfo.textContent = `Restored: ${originalName} (${formatBytes(decryptedBuffer.byteLength)}).`;
+        decResultInfo.textContent = `Restored: ${originalName} (${formatBytes(data.byteLength)}).`;
         decResultBox.classList.remove('d-none');
       } catch (err) {
+        if (opSeq !== decOpSeq) return;
         console.error('Decryption failed:', err);
         decErrorMsg.textContent = 'Decryption failed: ' + (err.name === 'OperationError' ? 'Incorrect password or tampered data.' : err.message);
         decErrorAlert.classList.remove('d-none');
       } finally {
-        btnStartDecrypt.disabled = false;
+        validateDecInputs();
       }
     });
-
-    function decBufferOrBlob(buffer, filename) {
-      let mime = 'application/octet-stream';
-      if (filename.endsWith('.pdf')) mime = 'application/pdf';
-      else if (filename.endsWith('.png')) mime = 'image/png';
-      else if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) mime = 'image/jpeg';
-      else if (filename.endsWith('.txt')) mime = 'text/plain';
-      return new Blob([buffer], { type: mime });
-    }
 
     // Sample Document Button
     btnLoadSampleDoc.addEventListener('click', () => {

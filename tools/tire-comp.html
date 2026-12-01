@@ -115,14 +115,14 @@
                     <div class="tool-panel">
                       <span class="text-secondary small d-block mb-1">Tire 1 Diameter</span>
                       <strong class="text-white fs-5 d-block" id="diameter1Result">24.88" (631.9 mm)</strong>
-                      <span class="text-secondary small">OEM</span>
+                      <span class="text-secondary small" id="sidewall1Result">OEM • Sidewall: 112.8 mm</span>
                     </div>
                   </div>
                   <div class="col-sm-4">
                     <div class="tool-panel">
                       <span class="text-secondary small d-block mb-1">Tire 2 Diameter</span>
                       <strong class="text-white fs-5 d-block" id="diameter2Result">25.86" (656.8 mm)</strong>
-                      <span class="text-secondary small">New</span>
+                      <span class="text-secondary small" id="sidewall2Result">New • Sidewall: 112.5 mm</span>
                     </div>
                   </div>
                   <div class="col-sm-4">
@@ -254,11 +254,14 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import { compareTires } from '../assets/js/core/media-math-core.js';
+
     const width1Input = document.getElementById('width1');
     const aspectRatio1Input = document.getElementById('aspectRatio1');
     const diameter1Input = document.getElementById('diameter1');
@@ -269,30 +272,17 @@
     const diameter1ResultSpan = document.getElementById('diameter1Result');
     const circumferenceDiffResultSpan = document.getElementById('circumferenceDiffResult');
     const diameter2ResultSpan = document.getElementById('diameter2Result');
+    const sidewall1ResultSpan = document.getElementById('sidewall1Result');
+    const sidewall2ResultSpan = document.getElementById('sidewall2Result');
     const diameterDiffResultSpan = document.getElementById('diameterDiffResult');
     const speedoResultSpan = document.getElementById('speedoResult');
     const fitmentNotice = document.getElementById('fitmentNotice');
     const messageBox = document.getElementById('messageBox');
+    const bottomFitmentNotice = document.getElementById('bottomFitmentNotice');
+    const tireVisual1 = document.getElementById('tireVisual1');
+    const tireVisual2 = document.getElementById('tireVisual2');
     const rimVisual1 = document.getElementById('rimVisual1');
     const rimVisual2 = document.getElementById('rimVisual2');
-
-    function calculateTireMetrics(width, aspectRatio, diameter) {
-      if (isNaN(width) || isNaN(aspectRatio) || isNaN(diameter) || width <= 0 || aspectRatio <= 0 || diameter <= 0) {
-        return null;
-      }
-      const sidewallMM = width * (aspectRatio / 100);
-      const totalDiameterMM = (sidewallMM * 2) + (diameter * 25.4);
-      const totalDiameterInches = totalDiameterMM / 25.4;
-      const circumferenceInches = totalDiameterInches * Math.PI;
-      const circumferenceMM = totalDiameterMM * Math.PI;
-      return {
-        sidewallMM,
-        diameterInches: totalDiameterInches,
-        diameterMM: totalDiameterMM,
-        circumferenceInches,
-        circumferenceMM
-      };
-    }
 
     function doCalculate() {
       messageBox.classList.add('d-none');
@@ -305,39 +295,74 @@
       const aspectRatio2 = parseFloat(aspectRatio2Input.value);
       const diameter2 = parseFloat(diameter2Input.value);
 
-      const m1 = calculateTireMetrics(width1, aspectRatio1, diameter1);
-      const m2 = calculateTireMetrics(width2, aspectRatio2, diameter2);
+      const comparison = compareTires(
+        { width: width1, aspectRatio: aspectRatio1, diameter: diameter1 },
+        { width: width2, aspectRatio: aspectRatio2, diameter: diameter2 }
+      );
 
-      if (!m1 || !m2) {
+      if (!comparison || !Number.isFinite(comparison.m1.diameterMM) || !Number.isFinite(comparison.m2.diameterMM) || comparison.m1.diameterMM > 100000 || comparison.m2.diameterMM > 100000) {
         messageBox.textContent = 'Please enter valid positive numbers for all tire specifications.';
         messageBox.classList.remove('d-none');
+        diameter1ResultSpan.textContent = '--';
+        diameter2ResultSpan.textContent = '--';
+        if (sidewall1ResultSpan) sidewall1ResultSpan.textContent = 'OEM • Sidewall: --';
+        if (sidewall2ResultSpan) sidewall2ResultSpan.textContent = 'New • Sidewall: --';
+        diameterDiffResultSpan.textContent = '--';
+        diameterDiffResultSpan.className = 'text-secondary fs-5 d-block';
+        fitmentNotice.textContent = 'Invalid input';
+        fitmentNotice.className = 'text-danger small';
+        circumferenceDiffResultSpan.textContent = '--';
+        speedoResultSpan.textContent = '--';
+        if (bottomFitmentNotice) bottomFitmentNotice.textContent = 'Invalid Tire Specs';
+        tireVisual1.style.width = '100px';
+        tireVisual1.style.height = '100px';
+        tireVisual2.style.width = '100px';
+        tireVisual2.style.height = '100px';
+        rimVisual1.style.width = '60%';
+        rimVisual1.style.height = '60%';
+        rimVisual2.style.width = '60%';
+        rimVisual2.style.height = '60%';
+        rimVisual1.textContent = 'R--';
+        rimVisual2.textContent = 'R--';
         return;
       }
 
+      const { m1, m2, diffInches, diffPercent, withinSafeTolerance, actualSpeedAt100 } = comparison;
       diameter1ResultSpan.textContent = `${m1.diameterInches.toFixed(2)}" (${m1.diameterMM.toFixed(1)} mm)`;
       diameter2ResultSpan.textContent = `${m2.diameterInches.toFixed(2)}" (${m2.diameterMM.toFixed(1)} mm)`;
+      if (sidewall1ResultSpan) sidewall1ResultSpan.textContent = `OEM • Sidewall: ${m1.sidewallMM.toFixed(1)} mm`;
+      if (sidewall2ResultSpan) sidewall2ResultSpan.textContent = `New • Sidewall: ${m2.sidewallMM.toFixed(1)} mm`;
 
-      const diffInches = m2.diameterInches - m1.diameterInches;
-      const diffPercent = ((m2.diameterMM - m1.diameterMM) / m1.diameterMM) * 100;
       const sign = diffPercent >= 0 ? '+' : '';
-
       diameterDiffResultSpan.textContent = `${sign}${diffInches.toFixed(2)}" (${sign}${diffPercent.toFixed(2)}%)`;
-      diameterDiffResultSpan.className = Math.abs(diffPercent) <= 3 ? 'text-success fs-5 d-block' : 'text-danger fs-5 d-block';
+      diameterDiffResultSpan.className = withinSafeTolerance ? 'text-success fs-5 d-block' : 'text-danger fs-5 d-block';
 
-      if (Math.abs(diffPercent) <= 3) {
+      if (withinSafeTolerance) {
         fitmentNotice.textContent = 'Safe (Within ±3% tolerance)';
         fitmentNotice.className = 'text-success small';
+        if (bottomFitmentNotice) bottomFitmentNotice.textContent = 'Within ±3% Safe Tolerance';
       } else {
         fitmentNotice.textContent = 'Warning: Difference > 3%';
         fitmentNotice.className = 'text-danger small fw-bold';
+        if (bottomFitmentNotice) bottomFitmentNotice.textContent = 'Warning: Exceeds ±3% Tolerance';
       }
 
       circumferenceDiffResultSpan.textContent = `Tire 1: ${m1.circumferenceMM.toFixed(0)} mm | Tire 2: ${m2.circumferenceMM.toFixed(0)} mm`;
-
-      const speedRatio = m2.diameterMM / m1.diameterMM;
-      const actualSpeedAt100 = 100 * speedRatio;
       speedoResultSpan.textContent = `Actual Speed: ~${actualSpeedAt100.toFixed(1)} km/h`;
 
+      const maxDia = Math.max(m1.diameterMM, m2.diameterMM, 1);
+      const px1 = Math.max(84, Math.min(146, Math.round((m1.diameterMM / maxDia) * 134)));
+      const px2 = Math.max(84, Math.min(146, Math.round((m2.diameterMM / maxDia) * 134)));
+      tireVisual1.style.width = `${px1}px`;
+      tireVisual1.style.height = `${px1}px`;
+      tireVisual2.style.width = `${px2}px`;
+      tireVisual2.style.height = `${px2}px`;
+      const rimPct1 = Math.max(35, Math.min(82, Math.round(((diameter1 * 25.4) / m1.diameterMM) * 100)));
+      const rimPct2 = Math.max(35, Math.min(82, Math.round(((diameter2 * 25.4) / m2.diameterMM) * 100)));
+      rimVisual1.style.width = `${rimPct1}%`;
+      rimVisual1.style.height = `${rimPct1}%`;
+      rimVisual2.style.width = `${rimPct2}%`;
+      rimVisual2.style.height = `${rimPct2}%`;
       rimVisual1.textContent = `R${diameter1}`;
       rimVisual2.textContent = `R${diameter2}`;
     }

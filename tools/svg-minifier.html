@@ -100,7 +100,7 @@
                     <div class="col-sm-6">
                       <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="chkComments" checked>
-                        <label class="form-check-label text-white" for="chkComments">Remove Comments & CDATA</label>
+                        <label class="form-check-label text-white" for="chkComments">Remove XML Comments</label>
                       </div>
                     </div>
                     <div class="col-sm-6">
@@ -224,11 +224,14 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import { minifySvgMarkup, formatBytes } from '../assets/js/core/encoding-core.js';
+
     const dropzone = document.getElementById('dropzone');
     const svgFileInput = document.getElementById('svgFileInput');
     const minifierArea = document.getElementById('minifierArea');
@@ -252,33 +255,34 @@
 
     let rawSvgContent = '';
     let currentFileName = 'vector.svg';
+    let origPreviewBlobUrl = null;
+    let minPreviewBlobUrl = null;
 
-    const formatBytes = (bytes) => {
-      if (bytes === 0) return '0 Bytes';
-      const k = 1024;
-      const sizes = ['Bytes', 'KB', 'MB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    };
+    function renderSvgPreviewImg(container, svgMarkup, prevUrl) {
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = 'SVG preview';
+      img.style.maxWidth = '100%';
+      img.style.maxHeight = '100%';
+      img.style.objectFit = 'contain';
+      container.replaceChildren(img);
+      return url;
+    }
 
-    ['dragenter', 'dragover'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dragover');
-      });
-    });
-    dropzone.addEventListener('drop', (e) => {
-      const files = e.dataTransfer.files;
-      if (files.length > 0) {
-        loadSvgFile(files[0]);
-      }
-    });
+    function isSvgDropFile(file) {
+      if (!file) return false;
+      return file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '');
+    }
+
+    window.wireFileDropzone(
+      dropzone,
+      isSvgDropFile,
+      (files) => loadSvgFile(files[0]),
+      'Please drop a valid SVG file (.svg).'
+    );
 
     svgFileInput.addEventListener('change', (e) => {
       if (e.target.files.length > 0) {
@@ -287,16 +291,28 @@
     });
 
     function loadSvgFile(file) {
-      currentFileName = file.name || 'image.svg';
+      const nextName = file.name || 'image.svg';
       const reader = new FileReader();
+      reader.onerror = () => {
+        svgFileInput.value = '';
+        alert('Failed to read selected SVG file.');
+      };
       reader.onload = (evt) => {
-        processSvgString(evt.target.result);
+        processSvgString(evt.target.result, nextName);
       };
       reader.readAsText(file);
     }
 
-    function processSvgString(content) {
-      rawSvgContent = content.trim();
+    function processSvgString(content, candidateFileName) {
+      const trimmed = String(content || '').trim();
+      if (!/<svg[\s>]/i.test(trimmed)) {
+        svgFileInput.value = '';
+        alert('Invalid SVG file. Please select a valid SVG containing an <svg> element.');
+        return;
+      }
+      svgFileInput.value = '';
+      if (candidateFileName) currentFileName = candidateFileName;
+      rawSvgContent = trimmed;
       dropzone.classList.add('d-none');
       minifierArea.classList.remove('d-none');
       runMinification();
@@ -305,48 +321,14 @@
     function runMinification() {
       if (!rawSvgContent) return;
 
-      let result = rawSvgContent;
-
-      // 1. Remove XML declarations and DOCTYPE
-      if (chkDoctype.checked) {
-        result = result.replace(/<\?xml[^>]*\?>/gi, '');
-        result = result.replace(/<!DOCTYPE[^>]*>/gi, '');
-      }
-
-      // 2. Remove comments & CDATA
-      if (chkComments.checked) {
-        result = result.replace(/<!--[\s\S]*?-->/g, '');
-        result = result.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
-      }
-
-      // 3. Remove metadata and desc
-      if (chkMetadata.checked) {
-        result = result.replace(/<metadata[\s\S]*?<\/metadata>/gi, '');
-        result = result.replace(/<desc[\s\S]*?<\/desc>/gi, '');
-        result = result.replace(/<title[\s\S]*?<\/title>/gi, '');
-      }
-
-      // 4. Remove editor attributes and namespaces
-      if (chkEditorTags.checked) {
-        result = result.replace(/\s+(xmlns:inkscape|xmlns:sodipodi|xmlns:sketch|xmlns:adobe|xmlns:illustrator)="[^"]*"/gi, '');
-        result = result.replace(/\s+(inkscape:[a-z\-]+|sodipodi:[a-z\-]+|sketch:[a-z\-]+|adobe:[a-z\-]+|data-name)="[^"]*"/gi, '');
-        result = result.replace(/\s+xml:space="[^"]*"/gi, '');
-      }
-
-      // 5. Round coordinates to 2 decimal places
-      if (chkPrecision.checked) {
-        result = result.replace(/(\d+\.\d{3,})/g, (match) => {
-          return parseFloat(parseFloat(match).toFixed(2)).toString();
-        });
-      }
-
-      // 6. Collapse spaces and clean newlines
-      if (chkCollapseWhitespace.checked) {
-        result = result.replace(/\s+/g, ' ');
-        result = result.replace(/>\s+</g, '><');
-      }
-
-      result = result.trim();
+      const result = minifySvgMarkup(rawSvgContent, {
+        stripDoctype: chkDoctype.checked,
+        stripComments: chkComments.checked,
+        stripMetadata: chkMetadata.checked,
+        stripEditorTags: chkEditorTags.checked,
+        roundPrecision: chkPrecision.checked,
+        collapseWhitespace: chkCollapseWhitespace.checked,
+      });
 
       const origBytes = new TextEncoder().encode(rawSvgContent).length;
       const minBytes = new TextEncoder().encode(result).length;
@@ -356,9 +338,9 @@
       minSizeLabel.textContent = formatBytes(minBytes);
       reductionLabel.textContent = `-${Math.max(0, pct)}% Saved`;
 
-      // Render previews
-      origPreviewBox.innerHTML = rawSvgContent;
-      minPreviewBox.innerHTML = result;
+      // Render previews inside isolated image elements to prevent inline SVG/HTML script execution
+      origPreviewBlobUrl = renderSvgPreviewImg(origPreviewBox, rawSvgContent, origPreviewBlobUrl);
+      minPreviewBlobUrl = renderSvgPreviewImg(minPreviewBox, result, minPreviewBlobUrl);
       minCodeBox.textContent = result;
     }
 
@@ -366,14 +348,15 @@
       chk.addEventListener('change', runMinification);
     });
 
+    let copyMinTimer = null;
     btnCopyMin.addEventListener('click', () => {
       const code = minCodeBox.textContent;
       if (!code) return;
       navigator.clipboard.writeText(code).then(() => {
-        const orig = btnCopyMin.innerHTML;
-        btnCopyMin.innerHTML = '<i class="bi bi-check2 text-success me-1"></i> Copied!';
-        setTimeout(() => { btnCopyMin.innerHTML = orig; }, 2000);
-      });
+        btnCopyMin.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+        if (copyMinTimer) clearTimeout(copyMinTimer);
+        copyMinTimer = setTimeout(() => { btnCopyMin.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 2000);
+      }).catch((e) => console.warn('Clipboard copy failed:', e));
     });
 
     btnDownloadSvg.addEventListener('click', () => {

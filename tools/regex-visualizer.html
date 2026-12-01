@@ -221,11 +221,14 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import { escapeHtml, escapeXml, parseRegexTokens, runRegexMatches } from '../assets/js/core/encoding-core.js';
+
     const regexPattern = document.getElementById('regexPattern');
     const regexFlags = document.getElementById('regexFlags');
     const flagChecks = document.querySelectorAll('.flag-check');
@@ -239,12 +242,13 @@
     const groupTableBody = document.getElementById('groupTableBody');
     const btnDownloadSvg = document.getElementById('btnDownloadSvg');
 
-    // Sync flag checkboxes with flags input
+    // Sync flag checkboxes with flags input while preserving extra JS flags like 'y' or 'd'
     flagChecks.forEach(chk => {
       chk.addEventListener('change', () => {
         let f = '';
         flagChecks.forEach(c => { if (c.checked) f += c.value; });
-        regexFlags.value = f;
+        const extras = Array.from(regexFlags.value).filter((ch) => !'gimsu'.includes(ch) && /^[a-z]$/i.test(ch));
+        regexFlags.value = f + Array.from(new Set(extras)).join('');
         updateRegex();
       });
     });
@@ -259,12 +263,6 @@
 
     regexPattern.addEventListener('input', updateRegex);
     testStringInput.addEventListener('input', updateRegex);
-
-    function escapeHtml(str) {
-      return str.replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;');
-    }
 
     // PRESETS
     const PRESETS = {
@@ -316,10 +314,9 @@
       const testStr = testStringInput.value;
 
       regexErrorAlert.classList.add('d-none');
-      let re = null;
-
+      let matches = [];
       try {
-        re = new RegExp(pat, flags);
+        matches = runRegexMatches(pat, flags, testStr);
       } catch (err) {
         regexErrorAlert.classList.remove('d-none');
         regexErrorText.textContent = err.message;
@@ -329,23 +326,6 @@
         groupTableSection.classList.add('d-none');
         drawRailroad(pat);
         return;
-      }
-
-      // MATCH TESTING
-      let matches = [];
-      if (pat.length > 0) {
-        if (re.global) {
-          let match;
-          let guard = 0;
-          while ((match = re.exec(testStr)) !== null && guard < 1000) {
-            guard++;
-            matches.push(match);
-            if (match[0].length === 0) re.lastIndex++;
-          }
-        } else {
-          const match = re.exec(testStr);
-          if (match) matches.push(match);
-        }
       }
 
       // Update badge
@@ -368,7 +348,9 @@
           const start = m.index;
           const end = start + m[0].length;
           html += escapeHtml(testStr.slice(lastIdx, start));
-          html += `<mark>${escapeHtml(m[0])}</mark>`;
+          html += m[0].length === 0
+            ? '<mark class="opacity-75" title="Empty match">\u200B</mark>'
+            : `<mark>${escapeHtml(m[0])}</mark>`;
           lastIdx = end;
         });
         html += escapeHtml(testStr.slice(lastIdx));
@@ -383,10 +365,13 @@
           const groupsStr = groups.length > 0
             ? groups.map((g, gi) => `<span class="badge bg-secondary bg-opacity-50 text-white me-1 font-monospace">Group ${gi + 1}: ${g !== undefined ? escapeHtml(g) : 'null'}</span>`).join(' ')
             : '<span class="text-secondary small">None</span>';
+          const matchHtml = m[0].length === 0
+            ? '<span class="text-secondary fst-italic">(empty match)</span>'
+            : escapeHtml(m[0]);
 
           tr.innerHTML = `
             <td class="text-secondary">${i + 1}</td>
-            <td class="text-info fw-bold">${escapeHtml(m[0])}</td>
+            <td class="text-info fw-bold">${matchHtml}</td>
             <td>${groupsStr}</td>
             <td class="text-secondary">${m.index}..${m.index + m[0].length}</td>
           `;
@@ -402,8 +387,10 @@
     function drawRailroad(pattern) {
       if (!pattern) {
         railroadContainer.innerHTML = '<span class="text-secondary small">Enter a regex pattern to visualize tracks</span>';
+        btnDownloadSvg.disabled = true;
         return;
       }
+      btnDownloadSvg.disabled = false;
 
       // Tokenize regex elements
       const tokens = parseRegexTokens(pattern);
@@ -466,6 +453,9 @@
         if (n.tok.type === 'set') {
           bg = 'url(#gradSet)';
           stroke = '#c084fc';
+        } else if (n.tok.type === 'wildcard') {
+          bg = '#78350f';
+          stroke = '#f59e0b';
         } else if (n.tok.type === 'group') {
           bg = 'url(#gradGroup)';
           stroke = '#34d399';
@@ -494,84 +484,6 @@
       railroadContainer.innerHTML = svg;
     }
 
-    function escapeXml(unsafe) {
-      return unsafe.replace(/[<>&'"]/g, c => {
-        switch (c) {
-          case '<': return '&lt;';
-          case '>': return '&gt;';
-          case '&': return '&amp;';
-          case '\'': return '&apos;';
-          case '"': return '&quot;';
-        }
-      });
-    }
-
-    // Robust Regex Tokenizer for Visualization
-    function parseRegexTokens(pat) {
-      let tokens = [];
-      let i = 0;
-      const len = pat.length;
-
-      while (i < len) {
-        const ch = pat[i];
-
-        if (ch === '^') {
-          tokens.push({ type: 'anchor', label: 'Start (^)' });
-          i++;
-        } else if (ch === '$') {
-          tokens.push({ type: 'anchor', label: 'End ($)' });
-          i++;
-        } else if (ch === '[') {
-          let j = i + 1;
-          while (j < len && pat[j] !== ']') {
-            if (pat[j] === '\\') j++;
-            j++;
-          }
-          const setStr = pat.slice(i, j + 1);
-          tokens.push({ type: 'set', label: setStr });
-          i = j + 1;
-        } else if (ch === '(') {
-          let j = i + 1;
-          let depth = 1;
-          while (j < len && depth > 0) {
-            if (pat[j] === '\\') j++;
-            else if (pat[j] === '(') depth++;
-            else if (pat[j] === ')') depth--;
-            j++;
-          }
-          const groupStr = pat.slice(i, j);
-          tokens.push({ type: 'group', label: groupStr });
-          i = j;
-        } else if (ch === '*' || ch === '+' || ch === '?') {
-          tokens.push({ type: 'quant', label: ch });
-          i++;
-        } else if (ch === '{') {
-          let j = i + 1;
-          while (j < len && pat[j] !== '}') j++;
-          tokens.push({ type: 'quant', label: pat.slice(i, j + 1) });
-          i = j + 1;
-        } else if (ch === '\\') {
-          const next = pat[i + 1] || '';
-          tokens.push({ type: 'set', label: '\\' + next });
-          i += 2;
-        } else if (ch === '|') {
-          tokens.push({ type: 'quant', label: 'OR (|)' });
-          i++;
-        } else {
-          // Accumulate literal run
-          let lit = ch;
-          let j = i + 1;
-          while (j < len && !'^$[]()*+?{\\|'.includes(pat[j])) {
-            lit += pat[j];
-            j++;
-          }
-          tokens.push({ type: 'lit', label: `"${lit}"` });
-          i = j;
-        }
-      }
-      return tokens;
-    }
-
     btnDownloadSvg.addEventListener('click', () => {
       const svgEl = railroadContainer.querySelector('svg');
       if (!svgEl) return;
@@ -581,8 +493,10 @@
       const a = document.createElement('a');
       a.href = url;
       a.download = 'regex_railroad.svg';
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
     });
 
     // Initial render

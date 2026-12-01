@@ -125,7 +125,7 @@
                     <button type="button" class="btn btn-outline-secondary btn-icon" onclick="resetCompressor()" title="Change Image" aria-label="Change Image">
                       <i class="bi bi-arrow-counterclockwise"></i>
                     </button>
-                    <button id="download-btn" class="btn btn-primary btn-icon" disabled title="Download Compressed Image" aria-label="Download Compressed Image">
+                    <button id="download-btn" type="button" class="btn btn-primary btn-icon" disabled title="Download Compressed Image" aria-label="Download Compressed Image">
                       <i class="bi bi-download"></i>
                     </button>
                   </div>
@@ -197,6 +197,7 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
@@ -217,6 +218,8 @@
     let originalImage = null;
     let originalSize = 0;
     let originalFileName = 'compressed.jpg';
+    let compressedBlobUrl = null;
+    let compressSeq = 0;
 
     const formatBytes = (bytes) => {
       if (!bytes || bytes <= 0) return '0 Bytes';
@@ -226,22 +229,54 @@
       return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     };
 
+    function syncPresetButtons(val) {
+      const target = String(val);
+      document.querySelectorAll('#compressorArea button[onclick^="setQuality("]').forEach((btn) => {
+        const match = btn.getAttribute('onclick')?.match(/setQuality\((\d+)\)/);
+        btn.classList.toggle('active', Boolean(match && match[1] === target));
+      });
+    }
+
     window.setQuality = function(val) {
       qualitySlider.value = val;
       qualityValue.textContent = val + '%';
+      syncPresetButtons(val);
       compressImage();
     };
 
     window.resetCompressor = function() {
+      ++compressSeq;
       fileInput.value = '';
+      if (compressedBlobUrl) {
+        URL.revokeObjectURL(compressedBlobUrl);
+        compressedBlobUrl = null;
+      }
       compressorArea.classList.add('d-none');
       dropzone.classList.remove('d-none');
       originalImage = null;
+      originalSize = 0;
+      originalImageEl.removeAttribute('src');
+      compressedImageEl.removeAttribute('src');
+      downloadBtn.disabled = true;
+      qualitySlider.value = '80';
+      qualityValue.textContent = '80%';
+      syncPresetButtons(80);
+      originalSizeEl.textContent = '0 Bytes';
+      compressedSizeEl.textContent = '0 Bytes';
+      compressedSizeEl.className = 'text-success small fw-bold';
+      savingsEl.className = 'text-white fw-bold';
+      savingsEl.textContent = '0 Bytes (0%)';
     };
 
     const compressImage = () => {
       if (!originalImage) return;
+      if (!originalImage.naturalWidth || !originalImage.naturalHeight) {
+        alert('Unable to compress image with zero width or height.');
+        resetCompressor();
+        return;
+      }
 
+      const seq = ++compressSeq;
       const quality = qualitySlider.value / 100;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -249,47 +284,82 @@
       canvas.width = originalImage.naturalWidth;
       canvas.height = originalImage.naturalHeight;
 
+      // Composite transparent pixels over white instead of encoding black alpha in JPEG
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(originalImage, 0, 0);
-      const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
 
-      compressedImageEl.src = compressedDataUrl;
-      downloadBtn.disabled = false;
+      canvas.toBlob((blob) => {
+        if (seq !== compressSeq) return;
+        if (!blob) {
+          alert('Failed generating compressed JPEG image.');
+          resetCompressor();
+          return;
+        }
+        if (compressedBlobUrl) URL.revokeObjectURL(compressedBlobUrl);
+        compressedBlobUrl = URL.createObjectURL(blob);
 
-      const head = 'data:image/jpeg;base64,';
-      const compressedSize = Math.round((compressedDataUrl.length - head.length) * 3 / 4);
+        compressedImageEl.src = compressedBlobUrl;
+        downloadBtn.disabled = false;
 
-      const savings = originalSize - compressedSize;
-      const savingsPercentage = Math.max(0, (savings / originalSize) * 100);
+        const compressedSize = blob.size;
+        const savings = originalSize - compressedSize;
+        const pct = originalSize > 0 ? (Math.abs(savings) / originalSize) * 100 : 0;
 
-      originalSizeEl.textContent = formatBytes(originalSize);
-      compressedSizeEl.textContent = formatBytes(compressedSize);
-      savingsEl.textContent = `${formatBytes(savings > 0 ? savings : 0)} (${savingsPercentage.toFixed(1)}%)`;
+        originalSizeEl.textContent = formatBytes(originalSize);
+        compressedSizeEl.textContent = formatBytes(compressedSize);
+
+        if (savings >= 0) {
+          compressedSizeEl.className = 'text-success small fw-bold';
+          savingsEl.className = 'text-success fw-bold';
+          savingsEl.textContent = `${formatBytes(savings)} (${pct.toFixed(1)}%)`;
+        } else {
+          compressedSizeEl.className = 'text-warning small fw-bold';
+          savingsEl.className = 'text-warning fw-bold';
+          savingsEl.textContent = `Larger by +${formatBytes(-savings)} (+${pct.toFixed(1)}% — lower quality)`;
+        }
+      }, 'image/jpeg', quality);
     };
 
-    fileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
+    function handleCompressorFile(file) {
       if (!file) return;
 
-      originalFileName = file.name.replace(/\.[^/.]+$/, "") + '_compressed.jpg';
-      originalSize = file.size;
+      const nextName = file.name.replace(/\.[^/.]+$/, "") + '_compressed.jpg';
+      const nextSize = file.size;
 
       const reader = new FileReader();
+      reader.onerror = () => {
+        fileInput.value = '';
+        alert('Failed to read the selected image file.');
+      };
       reader.onload = (event) => {
         const imageDataUrl = event.target.result;
-        originalImage = new Image();
-        originalImage.onload = () => {
+        const candidateImg = new Image();
+        candidateImg.onerror = () => {
+          fileInput.value = '';
+          alert('Unable to decode this image file. Please choose a valid JPG, PNG, or WebP image.');
+        };
+        candidateImg.onload = () => {
+          originalImage = candidateImg;
+          originalFileName = nextName;
+          originalSize = nextSize;
           originalImageEl.src = imageDataUrl;
           dropzone.classList.add('d-none');
           compressorArea.classList.remove('d-none');
           compressImage();
         };
-        originalImage.src = imageDataUrl;
+        candidateImg.src = imageDataUrl;
       };
       reader.readAsDataURL(file);
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      handleCompressorFile(e.target.files[0]);
     });
 
     qualitySlider.addEventListener('input', () => {
       qualityValue.textContent = qualitySlider.value + '%';
+      syncPresetButtons(qualitySlider.value);
       compressImage();
     });
 
@@ -303,25 +373,12 @@
       document.body.removeChild(a);
     });
 
-    ['dragenter', 'dragover'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dragover');
-      });
-    });
-    dropzone.addEventListener('drop', (e) => {
-      const files = e.dataTransfer.files;
-      if (files.length > 0 && files[0].type.startsWith('image/')) {
-        fileInput.files = files;
-        fileInput.dispatchEvent(new Event('change'));
-      }
-    });
+    window.wireFileDropzone(
+      dropzone,
+      window.isImageDropFile,
+      (files) => handleCompressorFile(files[0]),
+      'Please choose an image file (JPG, PNG, or WEBP).'
+    );
   </script>
 </body>
 

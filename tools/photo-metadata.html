@@ -203,11 +203,14 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import { parseExifFromJpegBuffer, formatBytes } from '../assets/js/core/encoding-core.js';
+
     const dropzone = document.getElementById('dropzone');
     const photoFileInput = document.getElementById('photoFileInput');
     const workspaceArea = document.getElementById('workspaceArea');
@@ -225,20 +228,22 @@
     let currentRawBuffer = null;
     let parsedTags = {};
 
-    const formatBytes = (bytes) => {
-      if (bytes === 0) return '0 Bytes';
-      const k = 1024;
-      const sizes = ['Bytes', 'KB', 'MB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    };
-
     window.resetMetadataViewer = function() {
       currentFile = null;
       currentRawBuffer = null;
       parsedTags = {};
       photoFileInput.value = '';
-      photoImgPreview.src = '';
+      if (currentPreviewBlobUrl) {
+        URL.revokeObjectURL(currentPreviewBlobUrl);
+        currentPreviewBlobUrl = null;
+      }
+      photoImgPreview.removeAttribute('src');
+      labelFileName.textContent = 'photo.jpg';
+      labelFileSize.textContent = '-';
+      metaTableBody.innerHTML = '';
+      gpsAlertBox.classList.add('d-none');
+      gpsCoordText.textContent = '';
+      btnMapLink.removeAttribute('href');
       const previewDims = document.getElementById('labelPreviewDims');
       if (previewDims) previewDims.textContent = '-';
       const tagCount = document.getElementById('labelTagCount');
@@ -247,24 +252,12 @@
       workspaceArea.classList.add('d-none');
     };
 
-    ['dragenter', 'dragover'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dragover');
-      });
-    });
-    dropzone.addEventListener('drop', (e) => {
-      const files = e.dataTransfer.files;
-      if (files.length > 0) {
-        processPhotoFile(files[0]);
-      }
-    });
+    window.wireFileDropzone(
+      dropzone,
+      window.isImageDropFile,
+      (files) => processPhotoFile(files[0]),
+      'Please choose a valid image file (JPG, PNG, WebP).'
+    );
 
     photoFileInput.addEventListener('change', (e) => {
       if (e.target.files.length > 0) {
@@ -272,122 +265,78 @@
       }
     });
 
-    function processPhotoFile(file) {
-      currentFile = file;
-      labelFileName.textContent = file.name;
-      labelFileSize.textContent = formatBytes(file.size);
+    let currentPreviewBlobUrl = null;
+    let photoLoadSeq = 0;
 
+    function setPreviewBlob(blob) {
+      if (currentPreviewBlobUrl) URL.revokeObjectURL(currentPreviewBlobUrl);
+      currentPreviewBlobUrl = URL.createObjectURL(blob);
+      photoImgPreview.src = currentPreviewBlobUrl;
+      return currentPreviewBlobUrl;
+    }
+
+    function processPhotoFile(file) {
+      const seq = ++photoLoadSeq;
       const reader = new FileReader();
+      reader.onerror = () => {
+        if (seq !== photoLoadSeq) return;
+        photoFileInput.value = '';
+        alert('Failed to read the selected image file.');
+      };
       reader.onload = (evt) => {
+        if (seq !== photoLoadSeq) return;
+        currentFile = file;
+        labelFileName.textContent = file.name;
+        labelFileSize.textContent = formatBytes(file.size);
+        photoFileInput.value = '';
         currentRawBuffer = evt.target.result;
-        photoImgPreview.src = URL.createObjectURL(file);
+        setPreviewBlob(file);
         dropzone.classList.add('d-none');
         workspaceArea.classList.remove('d-none');
 
-        parsePhotoExif(currentRawBuffer, file);
+        parsePhotoExif(currentRawBuffer, file, seq);
       };
       reader.readAsArrayBuffer(file);
     }
 
     // Pure JS In-Memory JPEG EXIF Reader
-    function parsePhotoExif(buffer, file) {
-      const view = new DataView(buffer);
-      parsedTags = {};
+    function inferPhotoMime(file) {
+      if (file.type) return file.type;
+      const lower = (file.name || '').toLowerCase();
+      if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+      if (lower.endsWith('.png')) return 'image/png';
+      if (lower.endsWith('.webp')) return 'image/webp';
+      if (lower.endsWith('.gif')) return 'image/gif';
+      return 'application/octet-stream';
+    }
 
+    function parsePhotoExif(buffer, file, seq = photoLoadSeq) {
+      try {
+        parsedTags = parseExifFromJpegBuffer(buffer);
+      } catch (err) {
+        console.warn('EXIF parse skipped due to truncated/malformed header:', err);
+        parsedTags = {};
+      }
       parsedTags['File Name'] = file.name;
       parsedTags['File Size'] = formatBytes(file.size);
-      parsedTags['File Type'] = file.type || 'image/jpeg';
+      parsedTags['File Type'] = inferPhotoMime(file);
 
-      // Check for JPEG SOI marker (0xFFD8)
-      if (view.getUint16(0) === 0xFFD8) {
-        let offset = 2;
-        while (offset < view.byteLength) {
-          const marker = view.getUint16(offset);
-          offset += 2;
-
-          if (marker === 0xFFE1) { // APP1 Marker (EXIF)
-            const length = view.getUint16(offset);
-            offset += 2;
-
-            // Check "Exif\0\0"
-            const exifHeader = String.fromCharCode(
-              view.getUint8(offset),
-              view.getUint8(offset + 1),
-              view.getUint8(offset + 2),
-              view.getUint8(offset + 3)
-            );
-
-            if (exifHeader === 'Exif') {
-              const tiffOffset = offset + 6;
-              parseTiffHeader(view, tiffOffset);
-            }
-            break;
-          } else if ((marker & 0xFF00) === 0xFF00 && marker !== 0xFFD8 && marker !== 0xFFD9) {
-            // Next segment
-            const len = view.getUint16(offset);
-            offset += len;
-          } else {
-            break;
-          }
-        }
-      }
+      // Render immediately so corrupt images still show file info cleanly
+      renderMetadataTable();
 
       // Load natural dimensions for table and preview header
       const img = new Image();
       img.onload = () => {
+        if (seq !== photoLoadSeq) return;
         parsedTags['Dimensions'] = `${img.naturalWidth} × ${img.naturalHeight} pixels`;
         renderMetadataTable();
       };
+      img.onerror = () => {
+        if (seq !== photoLoadSeq) return;
+        parsedTags['Dimensions'] = 'Unreadable image data';
+        renderMetadataTable();
+      };
       img.src = photoImgPreview.src;
-    }
-
-    function parseTiffHeader(view, tiffOffset) {
-      const endian = view.getUint16(tiffOffset);
-      const isLittle = endian === 0x4949; // 'II'
-
-      const firstIFD = view.getUint32(tiffOffset + 4, isLittle);
-      let ifdOffset = tiffOffset + firstIFD;
-
-      const numEntries = view.getUint16(ifdOffset, isLittle);
-      ifdOffset += 2;
-
-      for (let i = 0; i < numEntries; i++) {
-        const tag = view.getUint16(ifdOffset + (i * 12), isLittle);
-        const type = view.getUint16(ifdOffset + (i * 12) + 2, isLittle);
-        const count = view.getUint32(ifdOffset + (i * 12) + 4, isLittle);
-        const valOffset = tiffOffset + view.getUint32(ifdOffset + (i * 12) + 8, isLittle);
-
-        // Standard EXIF tags
-        if (tag === 0x0110) { // Model
-          parsedTags['Camera Model'] = readString(view, count <= 4 ? (ifdOffset + (i * 12) + 8) : valOffset, count);
-        } else if (tag === 0x010F) { // Make
-          parsedTags['Camera Manufacturer'] = readString(view, count <= 4 ? (ifdOffset + (i * 12) + 8) : valOffset, count);
-        } else if (tag === 0x0131) { // Software
-          parsedTags['Software'] = readString(view, count <= 4 ? (ifdOffset + (i * 12) + 8) : valOffset, count);
-        } else if (tag === 0x0132) { // DateTime
-          parsedTags['Date Taken'] = readString(view, valOffset, count);
-        } else if (tag === 0x829A) { // ExposureTime
-          const num = view.getUint32(valOffset, isLittle);
-          const den = view.getUint32(valOffset + 4, isLittle);
-          parsedTags['Shutter Speed'] = `1/${Math.round(den / num)} sec`;
-        } else if (tag === 0x829D) { // FNumber
-          const num = view.getUint32(valOffset, isLittle);
-          const den = view.getUint32(valOffset + 4, isLittle);
-          parsedTags['Aperture'] = `f/${(num / den).toFixed(1)}`;
-        } else if (tag === 0x8827) { // ISO
-          parsedTags['ISO Speed'] = view.getUint16(ifdOffset + (i * 12) + 8, isLittle);
-        }
-      }
-    }
-
-    function readString(view, offset, len) {
-      let str = '';
-      for (let i = 0; i < len; i++) {
-        const c = view.getUint8(offset + i);
-        if (c === 0) break;
-        str += String.fromCharCode(c);
-      }
-      return str.trim();
     }
 
     function renderMetadataTable() {
@@ -406,10 +355,14 @@
 
       keys.forEach(k => {
         const row = document.createElement('tr');
-        row.innerHTML = `
-          <td class="tag-key px-3 py-2 text-secondary fw-semibold small">${k}</td>
-          <td class="tag-val px-3 py-2 text-white small">${parsedTags[k]}</td>
-        `;
+        const tdKey = document.createElement('td');
+        tdKey.className = 'tag-key px-3 py-2 text-secondary fw-semibold small';
+        tdKey.textContent = k;
+        const tdVal = document.createElement('td');
+        tdVal.className = 'tag-val px-3 py-2 text-white small';
+        tdVal.textContent = String(parsedTags[k]);
+        row.appendChild(tdKey);
+        row.appendChild(tdVal);
         metaTableBody.appendChild(row);
       });
 
@@ -425,15 +378,28 @@
 
     // Strip EXIF completely by decoding image to offscreen canvas and re-encoding cleanly
     btnWipeExif.addEventListener('click', () => {
+      if (!photoImgPreview.src) {
+        alert('Please choose a photo first.');
+        return;
+      }
       const img = new Image();
+      img.onerror = () => {
+        alert('Unable to decode this image for privacy sanitization.');
+      };
       img.onload = () => {
         const canvas = document.createElement('canvas');
         canvas.width = img.naturalWidth;
         canvas.height = img.naturalHeight;
         const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0);
 
         canvas.toBlob((blob) => {
+          if (!blob) {
+            alert('Unable to encode sanitized JPEG.');
+            return;
+          }
           const url = URL.createObjectURL(blob);
           const outName = (currentFile ? currentFile.name.replace(/\.[^/.]+$/, '') : 'photo') + '_clean_no_exif.jpg';
           const a = document.createElement('a');
@@ -472,7 +438,7 @@
         currentFile = sampleFile;
         labelFileName.textContent = sampleFile.name;
         labelFileSize.textContent = formatBytes(sampleFile.size);
-        photoImgPreview.src = URL.createObjectURL(blob);
+        setPreviewBlob(blob);
 
         dropzone.classList.add('d-none');
         workspaceArea.classList.remove('d-none');

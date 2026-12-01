@@ -215,11 +215,15 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import { formatBytes } from '../assets/js/core/encoding-core.js';
+    import { parsePageRange } from '../assets/js/core/media-math-core.js';
+
     if (typeof pdfjsLib !== 'undefined') {
       pdfjsLib.GlobalWorkerOptions.workerSrc = '../assets/vendor/pdfjs/pdf.worker.min.js';
     }
@@ -254,19 +258,16 @@
     let totalPages = 0;
     let selectedPages = new Set();
     let generatedBlobUrl = null;
-
-    const formatBytes = (bytes) => {
-      if (bytes === 0) return '0 Bytes';
-      const k = 1024;
-      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    };
+    let loadSeq = 0;
 
     window.resetSplitter = function() {
+      ++loadSeq;
+      if (pdfJsDoc) {
+        try { pdfJsDoc.destroy(); } catch {}
+        pdfJsDoc = null;
+      }
       rawPdfBytes = null;
       selectedFile = null;
-      pdfJsDoc = null;
       totalPages = 0;
       selectedPages.clear();
       pdfInput.value = '';
@@ -274,6 +275,17 @@
       pageGrid.innerHTML = '';
       if (generatedBlobUrl) URL.revokeObjectURL(generatedBlobUrl);
       generatedBlobUrl = null;
+
+      btnDownload.removeAttribute('href');
+      btnDownload.removeAttribute('download');
+      fileName.textContent = 'document.pdf';
+      fileSize.textContent = '-';
+      pageCount.textContent = '-';
+      selectedCount.textContent = '0 pages selected';
+      btnSplit.disabled = true;
+      progressBar.style.width = '0%';
+      progressPercent.textContent = '0%';
+      progressStatus.textContent = 'Preparing...';
 
       dropzone.classList.remove('d-none');
       fileBox.classList.add('d-none');
@@ -283,26 +295,12 @@
 
     btnChangeFile.addEventListener('click', resetSplitter);
 
-    ['dragenter', 'dragover'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dragover');
-      });
-    });
-    dropzone.addEventListener('drop', (e) => {
-      const files = e.dataTransfer.files;
-      if (files.length > 0 && (files[0].type === 'application/pdf' || files[0].name.toLowerCase().endsWith('.pdf'))) {
-        handleFile(files[0]);
-      } else {
-        alert('Please select a valid PDF file.');
-      }
-    });
+    window.wireFileDropzone(
+      dropzone,
+      window.isPdfDropFile,
+      (files) => handleFile(files[0]),
+      'Please select a valid PDF file.'
+    );
 
     pdfInput.addEventListener('change', (e) => {
       if (e.target.files.length > 0) {
@@ -311,9 +309,15 @@
     });
 
     async function handleFile(file) {
-      if (!file || (file.type && file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
+      if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
+        pdfInput.value = '';
         alert('Selected file is not a valid PDF.');
         return;
+      }
+      const seq = ++loadSeq;
+      if (pdfJsDoc) {
+        try { pdfJsDoc.destroy(); } catch {}
+        pdfJsDoc = null;
       }
       selectedFile = file;
       fileName.textContent = file.name;
@@ -322,9 +326,15 @@
 
       try {
         const ab = await file.arrayBuffer();
+        if (seq !== loadSeq) return;
         rawPdfBytes = new Uint8Array(ab);
         // Pass a cloned slice to pdfjsLib so worker transfer does not neuter rawPdfBytes
-        pdfJsDoc = await pdfjsLib.getDocument({ data: rawPdfBytes.slice() }).promise;
+        const nextDoc = await pdfjsLib.getDocument({ data: rawPdfBytes.slice() }).promise;
+        if (seq !== loadSeq) {
+          try { nextDoc.destroy(); } catch {}
+          return;
+        }
+        pdfJsDoc = nextDoc;
         totalPages = pdfJsDoc.numPages;
         pageCount.textContent = `${totalPages} Pages`;
 
@@ -337,17 +347,19 @@
         resultBox.classList.add('d-none');
 
         // Render page thumbnails
-        renderThumbnails();
+        renderThumbnails(seq);
       } catch (err) {
+        if (seq !== loadSeq) return;
         console.error('Failed to load PDF:', err);
         alert('Error parsing PDF: ' + err.message);
         resetSplitter();
       }
     }
 
-    async function renderThumbnails() {
+    async function renderThumbnails(seq) {
       pageGrid.innerHTML = '';
       for (let pNum = 1; pNum <= totalPages; pNum++) {
+        if (seq !== loadSeq) return;
         const card = document.createElement('div');
         card.className = `page-thumb-card ${selectedPages.has(pNum) ? 'selected' : ''}`;
         card.dataset.pageNum = pNum;
@@ -358,32 +370,45 @@
 
         const badge = document.createElement('div');
         badge.className = 'page-num-badge';
-        badge.innerHTML = `<span>Page ${pNum}</span><input type="checkbox" class="thumb-check form-check-input" ${selectedPages.has(pNum) ? 'checked' : ''}>`;
+        badge.innerHTML = `<span>Page ${pNum}</span><input type="checkbox" class="thumb-check form-check-input" aria-label="Select page ${pNum}" ${selectedPages.has(pNum) ? 'checked' : ''}>`;
         card.appendChild(badge);
 
-        card.addEventListener('click', () => {
-          if (selectedPages.has(pNum)) {
-            selectedPages.delete(pNum);
-            card.classList.remove('selected');
-            badge.querySelector('input').checked = false;
-          } else {
+        const syncPageSelection = (selected) => {
+          if (selected) {
             selectedPages.add(pNum);
             card.classList.add('selected');
             badge.querySelector('input').checked = true;
+          } else {
+            selectedPages.delete(pNum);
+            card.classList.remove('selected');
+            badge.querySelector('input').checked = false;
           }
           updateSelectedCount();
+        };
+
+        const chkEl = badge.querySelector('.thumb-check');
+        chkEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        chkEl.addEventListener('change', (e) => {
+          syncPageSelection(e.target.checked);
+        });
+
+        card.addEventListener('click', () => {
+          syncPageSelection(!selectedPages.has(pNum));
         });
 
         pageGrid.appendChild(card);
 
         // Async render thumbnail
-        renderPageCanvas(pNum, canvas).catch(() => {});
+        renderPageCanvas(pNum, canvas, seq).catch(() => {});
       }
     }
 
-    async function renderPageCanvas(pNum, canvas) {
-      if (!pdfJsDoc) return;
+    async function renderPageCanvas(pNum, canvas, seq) {
+      if (!pdfJsDoc || seq !== loadSeq) return;
       const page = await pdfJsDoc.getPage(pNum);
+      if (seq !== loadSeq) return;
       const viewport = page.getViewport({ scale: 0.25 });
       canvas.width = viewport.width;
       canvas.height = viewport.height;
@@ -432,26 +457,20 @@
     btnApplyRange.addEventListener('click', () => {
       const val = rangeInput.value.trim();
       if (!val) return;
-      selectedPages.clear();
-
-      const parts = val.split(',');
-      for (const p of parts) {
-        const item = p.trim();
-        if (item.includes('-')) {
-          const [start, end] = item.split('-').map(Number);
-          if (!isNaN(start) && !isNaN(end)) {
-            for (let i = Math.max(1, start); i <= Math.min(totalPages, end); i++) {
-              selectedPages.add(i);
-            }
-          }
-        } else {
-          const num = Number(item);
-          if (!isNaN(num) && num >= 1 && num <= totalPages) {
-            selectedPages.add(num);
-          }
-        }
+      const nextPages = parsePageRange(val, totalPages);
+      if (nextPages.size === 0) {
+        alert(`No valid page numbers found for range "${val}" (valid pages: 1-${totalPages}).`);
+        return;
       }
+      selectedPages = nextPages;
       updateThumbnailsSelection();
+    });
+
+    rangeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        btnApplyRange.click();
+      }
     });
 
     btnSplit.addEventListener('click', async () => {
@@ -460,6 +479,7 @@
         return;
       }
 
+      const splitSeq = loadSeq;
       btnSplit.disabled = true;
       progressBox.classList.remove('d-none');
       resultBox.classList.add('d-none');
@@ -469,7 +489,7 @@
 
       try {
         const PDFLib = window.PDFLib;
-        const srcDoc = await PDFLib.PDFDocument.load(rawPdfBytes);
+        const srcDoc = await PDFLib.PDFDocument.load(rawPdfBytes, { ignoreEncryption: true });
         const outDoc = await PDFLib.PDFDocument.create();
 
         progressBar.style.width = '45%';
@@ -517,9 +537,12 @@
 
       } catch (err) {
         console.error('Splitting error:', err);
+        progressBox.classList.add('d-none');
         alert('Error during PDF extraction: ' + err.message);
       } finally {
-        btnSplit.disabled = false;
+        if (splitSeq === loadSeq) {
+          btnSplit.disabled = selectedPages.size === 0;
+        }
       }
     });
   </script>

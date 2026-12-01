@@ -26,6 +26,8 @@ export const SESSION_COOKIE_NAME = 'craft_session';
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 export const DEFAULT_QUOTA_BYTES = 536870912; // 512 MiB
 export const PBKDF2_ITERATIONS = 100000;
+export const DUMMY_PBKDF2_HASH =
+  'pbkdf2_sha256$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
 export function jsonResponse(
   data: unknown,
@@ -38,9 +40,22 @@ export function jsonResponse(
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'X-Frame-Options': 'DENY',
       ...extraHeaders,
     },
   });
+}
+
+export async function readJsonObject(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const parsed = await request.json();
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function normalizeEmail(raw: unknown): string {
@@ -48,17 +63,22 @@ export function normalizeEmail(raw: unknown): string {
 }
 
 export function isValidEmail(email: string): boolean {
-  return email.length >= 5 && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  return (
+    email.length >= 5 &&
+    email.length <= 254 &&
+    !/[\x00-\x1f\x7f]|\.\./.test(email) &&
+    /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)
+  );
 }
 
 export function isSameOriginMutation(request: Request): boolean {
   const reqOrigin = new URL(request.url).origin;
   const origin = request.headers.get('Origin');
-  if (origin) {
+  if (origin !== null) {
     return origin === reqOrigin;
   }
   const secFetchSite = request.headers.get('Sec-Fetch-Site');
-  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+  if (secFetchSite && secFetchSite !== 'same-origin') {
     return false;
   }
   const referer = request.headers.get('Referer');
@@ -69,7 +89,7 @@ export function isSameOriginMutation(request: Request): boolean {
       return false;
     }
   }
-  return true;
+  return secFetchSite === 'same-origin';
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -198,7 +218,7 @@ export function parseSessionCookie(request: Request): string | null {
     const key = pair.slice(0, idx).trim();
     if (key === SESSION_COOKIE_NAME) {
       const val = pair.slice(idx + 1).trim();
-      return val || null;
+      if (val) return val;
     }
   }
   return null;

@@ -270,19 +270,18 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
-    // STEGANOGRAPHY HEADER SPEC:
-    // [0..3]: Magic 4 bytes 'STEG' (0x53, 0x54, 0x45, 0x47)
-    // [4..7]: 4 bytes Uint32 payload byte length
-    // [8]: 1 byte flag (0x01 = AES encrypted, 0x00 = plain text)
-    // If encrypted: [9..24] 16 bytes salt + [25..36] 12 bytes IV
-    // Followed by payload bytes
-
-    const MAGIC_STEG = [0x53, 0x54, 0x45, 0x47]; // 'STEG'
+  <script type="module">
+    import {
+      calcMaxStegoCapacityBytes,
+      encodeTextIntoPixels,
+      decodeTextFromPixels,
+    } from '../assets/js/core/crypto-stego-core.js';
+    import { formatBytes } from '../assets/js/core/encoding-core.js';
 
     // DOM ENCODE
     const dropzoneEncode = document.getElementById('dropzoneEncode');
@@ -320,23 +319,19 @@
     let maxCapacityBytes = 0;
     let stegoBlobUrl = null;
 
-    function formatBytes(bytes) {
-      if (bytes === 0) return '0 Bytes';
-      const k = 1024;
-      const sizes = ['Bytes', 'KB', 'MB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-    }
-
     function loadEncodeImage(img) {
       canvasEncode.width = img.width;
       canvasEncode.height = img.height;
+      ctxEncode.clearRect(0, 0, canvasEncode.width, canvasEncode.height);
       ctxEncode.drawImage(img, 0, 0);
 
-      // 3 channels (RGB) per pixel, each channel holds 1 bit -> total bits / 8
-      maxCapacityBytes = Math.floor((img.width * img.height * 3) / 8);
+      // Only fully opaque pixels (alpha === 255) survive Canvas premultiplication losslessly in PNG output
+      const pixels = ctxEncode.getImageData(0, 0, canvasEncode.width, canvasEncode.height).data;
+      maxCapacityBytes = calcMaxStegoCapacityBytes(pixels);
       encImgDimensions.textContent = `Resolution: ${img.width} × ${img.height} px`;
-      encCapacityLabel.textContent = `Max Capacity: ${formatBytes(maxCapacityBytes)}`;
+      encCapacityLabel.textContent = maxCapacityBytes === 0
+        ? 'Max Capacity: 0 Bytes (image has no opaque pixels)'
+        : `Max Capacity: ${formatBytes(maxCapacityBytes)}`;
 
       dropzoneEncode.classList.add('d-none');
       imageBoxEncode.classList.remove('d-none');
@@ -344,18 +339,42 @@
       validateEncode();
     }
 
+    function loadEncodeImageFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onerror = () => {
+        fileInputEncode.value = '';
+        alert('Unable to read the selected image file.');
+      };
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onerror = () => {
+          fileInputEncode.value = '';
+          alert('Unable to decode this image file. Please choose a valid PNG, JPG, or WebP.');
+        };
+        img.onload = () => {
+          fileInputEncode.value = '';
+          loadEncodeImage(img);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     fileInputEncode.addEventListener('change', (e) => {
       if (e.target.files.length > 0) {
-        const file = e.target.files[0];
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onload = () => loadEncodeImage(img);
-          img.src = event.target.result;
-        };
-        reader.readAsDataURL(file);
+        loadEncodeImageFile(e.target.files[0]);
       }
     });
+
+    window.wireFileDropzone(
+      dropzoneEncode,
+      window.isImageDropFile,
+      (files) => loadEncodeImageFile(files[0]),
+      'Please choose an image file (PNG, JPG, WebP).'
+    );
+
+    const capacityIndicator = document.getElementById('capacityIndicator');
 
     btnChangeEncImg.addEventListener('click', () => {
       fileInputEncode.value = '';
@@ -363,23 +382,34 @@
       dropzoneEncode.classList.remove('d-none');
       imageBoxEncode.classList.add('d-none');
       encodeResultBox.classList.add('d-none');
+      if (capacityIndicator) capacityIndicator.textContent = 'Ready to encode';
       validateEncode();
     });
 
     function validateEncode() {
-      const text = secretTextInput.value.trim();
+      const text = secretTextInput.value;
       const textBytes = new TextEncoder().encode(text).length;
-      const overhead = stegoPassword.value ? (9 + 16 + 12 + 16) : 9;
+      const overhead = stegoPassword.value.length > 0 ? (9 + 16 + 12 + 16) : 9;
       const totalReq = textBytes + overhead;
 
       payloadSizeLabel.textContent = `Payload: ${formatBytes(totalReq)}`;
       if (maxCapacityBytes > 0) {
         const pct = Math.min(100, ((totalReq / maxCapacityBytes) * 100)).toFixed(1);
         capacityUsedLabel.textContent = `Usage: ${pct}%`;
-        capacityUsedLabel.className = totalReq > maxCapacityBytes ? 'text-danger' : 'text-secondary';
-        btnStartEncode.disabled = text.length === 0 || totalReq > maxCapacityBytes;
+        const over = totalReq > maxCapacityBytes;
+        capacityUsedLabel.className = over ? 'text-danger' : 'text-secondary';
+        if (capacityIndicator) {
+          capacityIndicator.textContent = over ? 'Exceeds capacity' : (text.trim().length > 0 ? 'Ready to embed' : 'Image ready');
+          capacityIndicator.className = over ? 'fw-bold text-danger' : 'text-white fw-bold';
+        }
+        btnStartEncode.disabled = text.trim().length === 0 || over;
       } else {
         capacityUsedLabel.textContent = 'Usage: 0%';
+        capacityUsedLabel.className = totalReq > 0 ? 'text-danger' : 'text-secondary';
+        if (capacityIndicator) {
+          capacityIndicator.textContent = dropzoneEncode.classList.contains('d-none') ? '0 opaque pixels' : 'Ready to encode';
+          capacityIndicator.className = dropzoneEncode.classList.contains('d-none') ? 'fw-bold text-danger' : 'text-white fw-bold';
+        }
         btnStartEncode.disabled = true;
       }
     }
@@ -387,124 +417,74 @@
     secretTextInput.addEventListener('input', validateEncode);
     stegoPassword.addEventListener('input', validateEncode);
 
-    // Crypto Helper for Stego Password
-    async function deriveAesKey(pass, salt) {
-      const enc = new TextEncoder();
-      const baseKey = await window.crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
-      return await window.crypto.subtle.deriveKey(
-        { name: 'PBKDF2', salt, iterations: 10000, hash: 'SHA-256' },
-        baseKey,
-        { name: 'AES-GCM', length: 128 },
-        false,
-        ['encrypt', 'decrypt']
-      );
-    }
-
     // ENCODE ACTION
     btnStartEncode.addEventListener('click', async () => {
-      const text = secretTextInput.value.trim();
-      if (!text || maxCapacityBytes === 0) return;
+      const text = secretTextInput.value;
+      if (text.trim().length === 0 || maxCapacityBytes === 0) return;
 
       btnStartEncode.disabled = true;
       try {
-        const textBytes = new TextEncoder().encode(text);
-        let payloadBytes;
-        let isEncrypted = 0;
-        let salt = null;
-        let iv = null;
-
-        if (stegoPassword.value.trim().length > 0) {
-          isEncrypted = 1;
-          salt = window.crypto.getRandomValues(new Uint8Array(16));
-          iv = window.crypto.getRandomValues(new Uint8Array(12));
-          const key = await deriveAesKey(stegoPassword.value, salt);
-          const ciphertext = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, textBytes);
-          payloadBytes = new Uint8Array(ciphertext);
-        } else {
-          payloadBytes = textBytes;
-        }
-
-        // Header: 4 bytes MAGIC ('STEG') + 4 bytes length (Uint32) + 1 byte flag
-        // + (if encrypted: 16 salt + 12 iv) + payloadBytes
-        const headerLen = isEncrypted ? (9 + 16 + 12) : 9;
-        const totalLen = headerLen + payloadBytes.length;
-        const fullData = new Uint8Array(totalLen);
-
-        fullData.set(MAGIC_STEG, 0);
-        new DataView(fullData.buffer).setUint32(4, payloadBytes.length, false);
-        fullData[8] = isEncrypted;
-
-        let offset = 9;
-        if (isEncrypted) {
-          fullData.set(salt, offset);
-          offset += 16;
-          fullData.set(iv, offset);
-          offset += 12;
-        }
-        fullData.set(payloadBytes, offset);
-
-        // Get Image Pixels
         const imgData = ctxEncode.getImageData(0, 0, canvasEncode.width, canvasEncode.height);
-        const pixels = imgData.data;
-
-        // Convert fullData into bit array
-        let bitIndex = 0;
-        const totalBits = totalLen * 8;
-
-        for (let i = 0; i < pixels.length && bitIndex < totalBits; i++) {
-          // Skip Alpha channel (every 4th byte: 3, 7, 11, etc.)
-          if ((i + 1) % 4 === 0) continue;
-
-          const byteIndex = Math.floor(bitIndex / 8);
-          const bitPos = 7 - (bitIndex % 8);
-          const bit = (fullData[byteIndex] >> bitPos) & 1;
-
-          // Replace LSB
-          pixels[i] = (pixels[i] & ~1) | bit;
-          bitIndex++;
-        }
-
+        await encodeTextIntoPixels(imgData.data, text, stegoPassword.value);
         ctxEncode.putImageData(imgData, 0, 0);
 
-        // Export as lossless PNG
-        canvasEncode.toBlob((blob) => {
-          if (stegoBlobUrl) URL.revokeObjectURL(stegoBlobUrl);
-          stegoBlobUrl = URL.createObjectURL(blob);
-          btnDownloadStego.href = stegoBlobUrl;
-          btnDownloadStego.download = 'stego_hidden_message.png';
-          encodeResultBox.classList.remove('d-none');
-        }, 'image/png');
-
+        const blob = await new Promise((resolve, reject) => {
+          canvasEncode.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to render stego PNG.'))), 'image/png');
+        });
+        if (stegoBlobUrl) URL.revokeObjectURL(stegoBlobUrl);
+        stegoBlobUrl = URL.createObjectURL(blob);
+        btnDownloadStego.href = stegoBlobUrl;
+        btnDownloadStego.download = 'stego_hidden_message.png';
+        encodeResultBox.classList.remove('d-none');
       } catch (err) {
         console.error('Embedding error:', err);
         alert('Failed to embed secret: ' + err.message);
       } finally {
-        btnStartEncode.disabled = false;
+        validateEncode();
       }
     });
+
+    function loadDecodeImageFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onerror = () => {
+        fileInputDecode.value = '';
+        alert('Failed to read selected PNG file.');
+      };
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onerror = () => {
+          fileInputDecode.value = '';
+          alert('Unable to decode this image file. Please choose a valid PNG image.');
+        };
+        img.onload = () => {
+          canvasDecode.width = img.width;
+          canvasDecode.height = img.height;
+          ctxDecode.drawImage(img, 0, 0);
+          dropzoneDecode.classList.add('d-none');
+          imageBoxDecode.classList.remove('d-none');
+          decodeResultBox.classList.add('d-none');
+          decodeErrorAlert.classList.add('d-none');
+          btnStartDecode.disabled = false;
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
 
     // DECODE IMAGE SELECT
     fileInputDecode.addEventListener('change', (e) => {
       if (e.target.files.length > 0) {
-        const file = e.target.files[0];
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onload = () => {
-            canvasDecode.width = img.width;
-            canvasDecode.height = img.height;
-            ctxDecode.drawImage(img, 0, 0);
-            dropzoneDecode.classList.add('d-none');
-            imageBoxDecode.classList.remove('d-none');
-            decodeResultBox.classList.add('d-none');
-            decodeErrorAlert.classList.add('d-none');
-            btnStartDecode.disabled = false;
-          };
-          img.src = event.target.result;
-        };
-        reader.readAsDataURL(file);
+        loadDecodeImageFile(e.target.files[0]);
       }
     });
+
+    window.wireFileDropzone(
+      dropzoneDecode,
+      window.isImageDropFile,
+      (files) => loadDecodeImageFile(files[0]),
+      'Please choose an image file (PNG, JPG, WebP).'
+    );
 
     btnChangeDecImg.addEventListener('click', () => {
       fileInputDecode.value = '';
@@ -523,76 +503,7 @@
 
       try {
         const imgData = ctxDecode.getImageData(0, 0, canvasDecode.width, canvasDecode.height);
-        const pixels = imgData.data;
-
-        // Function to read N bytes from pixels starting at pixelBitOffset
-        function extractBits(numBytes, startBit = 0) {
-          const bytes = new Uint8Array(numBytes);
-          let bitIndex = 0;
-          let currentPixelChannel = 0;
-          let pixelPos = 0;
-
-          // fast forward to startBit
-          while (pixelPos < pixels.length && currentPixelChannel < startBit) {
-            if ((pixelPos + 1) % 4 !== 0) currentPixelChannel++;
-            pixelPos++;
-          }
-
-          while (pixelPos < pixels.length && bitIndex < numBytes * 8) {
-            if ((pixelPos + 1) % 4 !== 0) {
-              const bit = pixels[pixelPos] & 1;
-              const byteIdx = Math.floor(bitIndex / 8);
-              const bitPos = 7 - (bitIndex % 8);
-              bytes[byteIdx] |= (bit << bitPos);
-              bitIndex++;
-            }
-            pixelPos++;
-          }
-          return { bytes, endChannel: currentPixelChannel + bitIndex };
-        }
-
-        // Read header first: 9 bytes
-        const { bytes: headerBytes, endChannel: hEnd } = extractBits(9, 0);
-        const isSteg = headerBytes[0] === 0x53 && headerBytes[1] === 0x54 && headerBytes[2] === 0x45 && headerBytes[3] === 0x47;
-        if (!isSteg) {
-          throw new Error('No steganographic message detected in this image.');
-        }
-
-        const dataLen = new DataView(headerBytes.buffer).getUint32(4, false);
-        const isEncrypted = headerBytes[8] === 1;
-
-        if (dataLen <= 0 || dataLen > (pixels.length * 3 / 8)) {
-          throw new Error('Corrupted or invalid hidden data length.');
-        }
-
-        let salt = null;
-        let iv = null;
-        let payloadOffsetChannel = 9 * 8;
-
-        if (isEncrypted) {
-          const { bytes: cryptoParams } = extractBits(28, 9 * 8);
-          salt = cryptoParams.slice(0, 16);
-          iv = cryptoParams.slice(16, 28);
-          payloadOffsetChannel = (9 + 28) * 8;
-        }
-
-        // Extract payload
-        const { bytes: payloadBytes } = extractBits(dataLen, payloadOffsetChannel);
-
-        let finalPlainText = '';
-        if (isEncrypted) {
-          const pass = stegoPasswordDecode.value;
-          if (!pass) {
-            throw new Error('This hidden message is encrypted. Please enter the password.');
-          }
-          const key = await deriveAesKey(pass, salt);
-          const decrypted = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, payloadBytes);
-          finalPlainText = new TextDecoder().decode(decrypted);
-        } else {
-          finalPlainText = new TextDecoder().decode(payloadBytes);
-        }
-
-        revealedTextBox.textContent = finalPlainText;
+        revealedTextBox.textContent = await decodeTextFromPixels(imgData.data, stegoPasswordDecode.value);
         decodeResultBox.classList.remove('d-none');
       } catch (err) {
         console.error('Decoding error:', err);
@@ -603,13 +514,17 @@
       }
     });
 
+    let copyRevealedTimer = null;
     btnCopyRevealed.addEventListener('click', () => {
-      navigator.clipboard.writeText(revealedTextBox.textContent).then(() => {
+      const txt = revealedTextBox.textContent || '';
+      if (!txt) return;
+      navigator.clipboard.writeText(txt).then(() => {
         btnCopyRevealed.innerHTML = '<i class="bi bi-check2 text-success me-1"></i> Copied!';
-        setTimeout(() => {
+        if (copyRevealedTimer) clearTimeout(copyRevealedTimer);
+        copyRevealedTimer = setTimeout(() => {
           btnCopyRevealed.innerHTML = '<i class="bi bi-clipboard me-1"></i> Copy';
         }, 1500);
-      });
+      }).catch((e) => console.warn('Clipboard copy failed:', e));
     });
 
     // Sample Image Generator

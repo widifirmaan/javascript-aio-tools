@@ -120,11 +120,11 @@
                   <div class="tool-panel mb-4">
                     <div class="row g-3">
                       <div class="col-md-6">
-                        <label class="form-label text-secondary small fw-semibold mb-1">Input Text:</label>
+                        <label for="b64Input" class="form-label text-secondary small fw-semibold mb-1">Input Text:</label>
                         <textarea id="b64Input" class="form-control code-editor" rows="6" placeholder="Enter text here..."></textarea>
                       </div>
                       <div class="col-md-6">
-                        <label class="form-label text-secondary small fw-semibold mb-1">Output Result:</label>
+                        <label for="b64Output" class="form-label text-secondary small fw-semibold mb-1">Output Result:</label>
                         <textarea id="b64Output" class="form-control code-editor" rows="6" readonly placeholder="Result will appear here..."></textarea>
                       </div>
                     </div>
@@ -156,7 +156,7 @@
                 <!-- TAB 3: JWT INSPECTOR -->
                 <div class="tab-pane fade" id="jwt-pane" role="tabpanel">
                   <div class="mb-3">
-                    <label class="form-label text-secondary small fw-semibold mb-1">Encoded JWT Token:</label>
+                    <label for="jwtInput" class="form-label text-secondary small fw-semibold mb-1">Encoded JWT Token:</label>
                     <textarea id="jwtInput" class="form-control code-editor" rows="4" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IldpZGkiLCJpYXQiOjE1MTYyMzkwMjJ9..."></textarea>
                   </div>
 
@@ -164,11 +164,11 @@
 
                   <div class="row g-3">
                     <div class="col-md-6">
-                      <label class="form-label small fw-semibold text-secondary"><i class="bi bi-code-square me-1"></i>Header (Algorithm & Type):</label>
+                      <label for="jwtHeaderOutput" class="form-label small fw-semibold text-secondary"><i class="bi bi-code-square me-1"></i>Header (Algorithm & Type):</label>
                       <textarea id="jwtHeaderOutput" class="form-control code-editor" rows="8" readonly placeholder="Header JSON..."></textarea>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label small fw-semibold text-secondary"><i class="bi bi-file-earmark-person me-1"></i>Payload (Data & Claims):</label>
+                      <label for="jwtPayloadOutput" class="form-label small fw-semibold text-secondary"><i class="bi bi-file-earmark-person me-1"></i>Payload (Data & Claims):</label>
                       <textarea id="jwtPayloadOutput" class="form-control code-editor" rows="8" readonly placeholder="Payload JSON..."></textarea>
                     </div>
                   </div>
@@ -180,7 +180,7 @@
                       <button type="button" class="btn btn-outline-secondary btn-icon" id="btnClearJwt" onclick="document.getElementById('jwtInput').value=''; document.getElementById('jwtHeaderOutput').value=''; document.getElementById('jwtPayloadOutput').value=''; document.getElementById('jwtExpAlert').classList.add('d-none');" title="Clear JWT" aria-label="Clear JWT">
                         <i class="bi bi-trash3"></i>
                       </button>
-                      <button type="button" class="btn btn-primary btn-icon" id="btnCopyJwtPayload" onclick="navigator.clipboard.writeText(document.getElementById('jwtPayloadOutput').value)" title="Copy Payload JSON" aria-label="Copy Payload JSON">
+                      <button type="button" class="btn btn-primary btn-icon" id="btnCopyJwtPayload" title="Copy Payload JSON" aria-label="Copy Payload JSON">
                         <i class="bi bi-clipboard"></i>
                       </button>
                     </div>
@@ -253,11 +253,14 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import { encodeUtf8Base64, decodeUtf8Base64, parseJwtToken } from '../assets/js/core/crypto-stego-core.js';
+
     // JSON Formatter Logic
     const jsonInput = document.getElementById('jsonInput');
     const jsonStatusAlert = document.getElementById('jsonStatusAlert');
@@ -268,20 +271,30 @@
     const btnCopyJson = document.getElementById('btnCopyJson');
     const btnDownloadJson = document.getElementById('btnDownloadJson');
 
+    function resetJsonStatus() {
+      jsonStatusAlert.className = 'small text-secondary mb-0';
+      jsonStatusAlert.innerHTML = '<i class="bi bi-info-circle me-1"></i> Ready to process JSON.';
+    }
+
     function formatJson(space) {
       const raw = jsonInput.value.trim();
-      if (!raw) return;
+      if (!raw) {
+        resetJsonStatus();
+        return;
+      }
       try {
         const parsed = JSON.parse(raw);
         jsonInput.value = JSON.stringify(parsed, null, space);
-        jsonStatusAlert.className = 'alert alert-dark py-2 small mb-3 border border-secondary border-opacity-25';
-        jsonStatusAlert.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> Valid JSON formatted successfully.';
+        jsonStatusAlert.className = 'small text-success fw-semibold mb-0';
+        jsonStatusAlert.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Valid JSON formatted successfully.';
       } catch (e) {
-        jsonStatusAlert.className = 'alert alert-danger py-2 small mb-3 border-0';
-        jsonStatusAlert.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> <strong>JSON Syntax Error:</strong> ${e.message}`;
+        jsonStatusAlert.className = 'small text-danger fw-semibold mb-0';
+        jsonStatusAlert.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> <strong>JSON Syntax Error:</strong> ';
+        jsonStatusAlert.appendChild(document.createTextNode(e.message));
       }
     }
 
+    jsonInput.addEventListener('input', resetJsonStatus);
     btnBeautify2.addEventListener('click', () => formatJson(2));
     btnMinifyJson.addEventListener('click', () => formatJson(0));
 
@@ -300,14 +313,16 @@
 
     btnClearJson.addEventListener('click', () => {
       jsonInput.value = '';
-      jsonStatusAlert.className = 'alert alert-dark py-2 small mb-3 border border-secondary border-opacity-25';
-      jsonStatusAlert.innerHTML = '<i class="bi bi-info-circle me-1"></i> Ready to process JSON.';
+      resetJsonStatus();
     });
 
-    btnCopyJson.addEventListener('click', () => {
-      if (jsonInput.value) {
-        navigator.clipboard.writeText(jsonInput.value);
+    btnCopyJson.addEventListener('click', async () => {
+      if (!jsonInput.value) return;
+      try {
+        await navigator.clipboard.writeText(jsonInput.value);
         alert('JSON copied to clipboard!');
+      } catch (e) {
+        alert('Clipboard copy failed: ' + e.message);
       }
     });
 
@@ -321,6 +336,7 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     });
 
     // Base64 & URL Logic
@@ -334,7 +350,7 @@
 
     btnB64Encode.addEventListener('click', () => {
       try {
-        b64Output.value = btoa(unescape(encodeURIComponent(b64Input.value)));
+        b64Output.value = encodeUtf8Base64(b64Input.value);
       } catch (e) {
         alert('Base64 Encode failed: ' + e.message);
       }
@@ -342,7 +358,7 @@
 
     btnB64Decode.addEventListener('click', () => {
       try {
-        b64Output.value = decodeURIComponent(escape(atob(b64Input.value.trim())));
+        b64Output.value = decodeUtf8Base64(b64Input.value);
       } catch (e) {
         alert('Base64 Decode failed (Invalid string format): ' + e.message);
       }
@@ -360,10 +376,13 @@
       }
     });
 
-    btnCopyB64.addEventListener('click', () => {
-      if (b64Output.value) {
-        navigator.clipboard.writeText(b64Output.value);
+    btnCopyB64.addEventListener('click', async () => {
+      if (!b64Output.value) return;
+      try {
+        await navigator.clipboard.writeText(b64Output.value);
         alert('Output copied to clipboard!');
+      } catch (e) {
+        alert('Clipboard copy failed: ' + e.message);
       }
     });
 
@@ -376,6 +395,7 @@
       const file = e.target.files[0];
       if (file) {
         const reader = new FileReader();
+        reader.onerror = () => alert('Failed to read selected file.');
         reader.onload = () => {
           fileB64Output.value = reader.result;
         };
@@ -383,10 +403,26 @@
       }
     });
 
-    btnCopyFileB64.addEventListener('click', () => {
-      if (fileB64Output.value) {
-        navigator.clipboard.writeText(fileB64Output.value);
+    btnCopyFileB64.addEventListener('click', async () => {
+      if (!fileB64Output.value) return;
+      try {
+        await navigator.clipboard.writeText(fileB64Output.value);
         alert('Data URL copied to clipboard!');
+      } catch (e) {
+        alert('Clipboard copy failed: ' + e.message);
+      }
+    });
+
+    document.getElementById('btnCopyJwtPayload').addEventListener('click', async (ev) => {
+      const val = jwtPayloadOutput.value;
+      if (!val) return;
+      const btn = ev.currentTarget;
+      try {
+        await navigator.clipboard.writeText(val);
+        btn.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+        setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1500);
+      } catch (e) {
+        alert('Clipboard copy failed: ' + e.message);
       }
     });
 
@@ -397,42 +433,22 @@
     const jwtExpAlert = document.getElementById('jwtExpAlert');
 
     function parseJwt(token) {
-      token = token.trim();
-      if (!token) {
+      if (!token.trim()) {
         jwtHeaderOutput.value = '';
         jwtPayloadOutput.value = '';
         jwtExpAlert.classList.add('d-none');
         return;
       }
 
-      const parts = token.split('.');
-      if (parts.length < 2) {
-        jwtExpAlert.classList.remove('d-none');
-        jwtExpAlert.className = 'alert alert-danger py-2 small mb-3 border-0';
-        jwtExpAlert.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i> Invalid JWT format (must have at least 2 parts separated by dots).';
-        return;
-      }
-
       try {
-        const base64UrlDecode = (str) => {
-          let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
-          while (base64.length % 4) {
-            base64 += '=';
-          }
-          return decodeURIComponent(escape(atob(base64)));
-        };
-
-        const headerObj = JSON.parse(base64UrlDecode(parts[0]));
-        const payloadObj = JSON.parse(base64UrlDecode(parts[1]));
-
-        jwtHeaderOutput.value = JSON.stringify(headerObj, null, 2);
-        jwtPayloadOutput.value = JSON.stringify(payloadObj, null, 2);
+        const res = parseJwtToken(token);
+        jwtHeaderOutput.value = JSON.stringify(res.header, null, 2);
+        jwtPayloadOutput.value = JSON.stringify(res.payload, null, 2);
 
         jwtExpAlert.classList.remove('d-none');
-        if (payloadObj.exp) {
-          const expDate = new Date(payloadObj.exp * 1000);
-          const isExpired = Date.now() >= payloadObj.exp * 1000;
-          if (isExpired) {
+        if (res.hasExp) {
+          const expDate = new Date(res.payload.exp * 1000);
+          if (res.expired) {
             jwtExpAlert.className = 'alert alert-danger py-2 small mb-3 border-0';
             jwtExpAlert.innerHTML = `<i class="bi bi-x-circle-fill me-1"></i> <strong>Token Expired:</strong> ${expDate.toLocaleString()}`;
           } else {
@@ -444,9 +460,18 @@
           jwtExpAlert.innerHTML = '<i class="bi bi-info-circle me-1"></i> Token has no `exp` expiration claim.';
         }
       } catch (e) {
+        jwtHeaderOutput.value = '';
+        jwtPayloadOutput.value = '';
         jwtExpAlert.classList.remove('d-none');
-        jwtExpAlert.className = 'alert alert-warning py-2 small mb-3 border-0';
-        jwtExpAlert.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> Failed to decode JWT: ${e.message}`;
+        if (e.message.includes('Invalid JWT format')) {
+          jwtExpAlert.className = 'alert alert-danger py-2 small mb-3 border-0';
+          jwtExpAlert.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i> ';
+          jwtExpAlert.appendChild(document.createTextNode(e.message));
+        } else {
+          jwtExpAlert.className = 'alert alert-warning py-2 small mb-3 border-0';
+          jwtExpAlert.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Failed to decode JWT: ';
+          jwtExpAlert.appendChild(document.createTextNode(e.message));
+        }
       }
     }
 

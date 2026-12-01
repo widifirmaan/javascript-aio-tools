@@ -82,7 +82,7 @@
                     <div class="col-md-7">
                       <div class="tool-panel h-100">
                         <div class="mb-3">
-                          <label class="form-label text-secondary small fw-semibold mb-1">Content Type:</label>
+                          <label for="qrType" class="form-label text-secondary small fw-semibold mb-1">Content Type:</label>
                           <select id="qrType" class="form-select form-select-sm">
                             <option value="url" selected>Website URL</option>
                             <option value="text">Plain Text</option>
@@ -162,7 +162,7 @@
                           <label class="form-label text-secondary small mb-1">
                             Resolution
                           </label>
-                          <input type="range" id="qrSize" class="form-range" min="160" max="600" step="20" value="256">
+                          <input type="range" id="qrSize" class="form-range" min="160" max="600" step="20" value="260">
                         </div>
                       </div>
                     </div>
@@ -181,7 +181,7 @@
                   <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 pt-3 border-top border-secondary border-opacity-25 mt-4 text-center text-md-start">
                     <div class="d-flex align-items-center justify-content-center justify-content-md-start gap-2">
                       <span class="text-secondary small">Resolution:</span>
-                      <span id="lblSize" class="text-white fw-bold">256 x 256 px</span>
+                      <span id="lblSize" class="text-white fw-bold">260 x 260 px</span>
                     </div>
                     <div class="d-flex justify-content-center align-items-center gap-2 flex-nowrap">
                       <button type="button" id="btnCopyQr" class="btn btn-outline-secondary btn-icon text-white" title="Copy to Clipboard" aria-label="Copy to Clipboard">
@@ -243,7 +243,7 @@
                             <button type="button" id="btnCopyScan" class="btn btn-secondary flex-grow-1">
                               <i class="bi bi-clipboard me-1"></i> Copy Content
                             </button>
-                            <a id="btnOpenScanLink" href="#" target="_blank" class="btn btn-outline-secondary d-none">
+                            <a id="btnOpenScanLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary d-none">
                               <i class="bi bi-box-arrow-up-right me-1"></i> Open Link
                             </a>
                           </div>
@@ -319,11 +319,14 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import { buildQrPayload } from '../assets/js/core/encoding-core.js';
+
     let qrInstance = null;
     let html5QrScanner = null;
 
@@ -348,50 +351,61 @@
     const btnOpenScanLink = document.getElementById('btnOpenScanLink');
 
     function getQrText() {
-      const type = qrType.value;
-      if (type === 'url') {
-        return document.getElementById('inputUrl').value.trim() || 'https://widifirmaan.web.id';
-      } else if (type === 'text') {
-        return document.getElementById('inputText').value.trim() || 'WIDIFIRMAAN Tools';
-      } else if (type === 'wifi') {
-        const ssid = document.getElementById('wifiSsid').value.trim();
-        const pass = document.getElementById('wifiPassword').value;
-        const auth = document.getElementById('wifiAuth').value;
-        return `WIFI:S:${ssid};T:${auth};P:${pass};;`;
-      } else if (type === 'whatsapp') {
-        let phone = document.getElementById('waPhone').value.replace(/[^0-9]/g, '');
-        const msg = encodeURIComponent(document.getElementById('waMessage').value.trim());
-        return `https://wa.me/${phone}${msg ? '?text=' + msg : ''}`;
-      } else if (type === 'email') {
-        const to = document.getElementById('emailTo').value.trim();
-        const sub = encodeURIComponent(document.getElementById('emailSubject').value.trim());
-        const body = encodeURIComponent(document.getElementById('emailBody').value.trim());
-        return `mailto:${to}?subject=${sub}&body=${body}`;
-      } else if (type === 'vcard') {
-        const name = document.getElementById('vcardName').value.trim();
-        const tel = document.getElementById('vcardPhone').value.trim();
-        const email = document.getElementById('vcardEmail').value.trim();
-        const org = document.getElementById('vcardOrg').value.trim();
-        return `BEGIN:VCARD\nVERSION:3.0\nN:${name}\nFN:${name}\nORG:${org}\nTEL:${tel}\nEMAIL:${email}\nEND:VCARD`;
-      }
-      return 'https://widifirmaan.web.id';
+      return buildQrPayload(qrType.value, {
+        url: document.getElementById('inputUrl').value,
+        text: document.getElementById('inputText').value,
+        ssid: document.getElementById('wifiSsid').value,
+        password: document.getElementById('wifiPassword').value,
+        auth: document.getElementById('wifiAuth').value,
+        phone: document.getElementById('waPhone').value,
+        message: document.getElementById('waMessage').value,
+        to: document.getElementById('emailTo').value,
+        subject: document.getElementById('emailSubject').value,
+        body: document.getElementById('emailBody').value,
+        name: document.getElementById('vcardName').value,
+        tel: document.getElementById('vcardPhone').value,
+        email: document.getElementById('vcardEmail').value,
+        org: document.getElementById('vcardOrg').value,
+      });
     }
+
+    let copyQrTimer = null;
+    let copyScanTimer = null;
 
     function renderQr() {
       const text = getQrText();
       const size = parseInt(qrSize.value, 10);
+      lblSize.textContent = `${size} x ${size} px`;
       const dark = qrColorDark.value;
       const light = qrColorLight.value;
 
-      qrcodeContainer.innerHTML = '';
-      qrInstance = new QRCode(qrcodeContainer, {
-        text: text,
-        width: size,
-        height: size,
-        colorDark: dark,
-        colorLight: light,
-        correctLevel: QRCode.CorrectLevel.H
-      });
+      const levels = [QRCode.CorrectLevel.H, QRCode.CorrectLevel.M, QRCode.CorrectLevel.L];
+      for (const lvl of levels) {
+        qrcodeContainer.innerHTML = '';
+        try {
+          qrInstance = new QRCode(qrcodeContainer, {
+            text: text,
+            width: size,
+            height: size,
+            colorDark: dark,
+            colorLight: light,
+            correctLevel: lvl
+          });
+          btnDownloadPng.disabled = false;
+          btnCopyQr.disabled = false;
+          return;
+        } catch (_) {
+          // Retry with lower error correction for long payloads
+        }
+      }
+
+      qrInstance = null;
+      btnDownloadPng.disabled = true;
+      btnCopyQr.disabled = true;
+      const msg = document.createElement('div');
+      msg.className = 'text-danger small text-center p-2';
+      msg.textContent = 'Content is too large to encode inside a single QR code.';
+      qrcodeContainer.replaceChildren(msg);
     }
 
     qrType.addEventListener('change', () => {
@@ -438,20 +452,38 @@
     });
 
     btnCopyQr.addEventListener('click', async () => {
-      const canvas = qrcodeContainer.querySelector('canvas');
+      let canvas = qrcodeContainer.querySelector('canvas');
+      if (!canvas) {
+        const img = qrcodeContainer.querySelector('img');
+        if (img && img.naturalWidth > 0) {
+          canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          canvas.getContext('2d').drawImage(img, 0, 0);
+        }
+      }
       if (canvas && navigator.clipboard && window.ClipboardItem) {
         canvas.toBlob(async (blob) => {
+          if (!blob) return;
           try {
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-            const origHtml = btnCopyQr.innerHTML;
             btnCopyQr.innerHTML = '<i class="bi bi-check-lg text-success"></i>';
-            setTimeout(() => { btnCopyQr.innerHTML = origHtml; }, 2000);
+            if (copyQrTimer) clearTimeout(copyQrTimer);
+            copyQrTimer = setTimeout(() => { btnCopyQr.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 2000);
           } catch (e) {
             console.warn('Clipboard write failed:', e);
           }
         });
       }
     });
+
+    function escapeQrHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
     function displayScanResult(text) {
       scanEmptyNotice.classList.add('d-none');
@@ -462,48 +494,43 @@
         btnOpenScanLink.href = text;
         btnOpenScanLink.classList.remove('d-none');
       } else {
+        btnOpenScanLink.removeAttribute('href');
         btnOpenScanLink.classList.add('d-none');
       }
     }
 
-    // Drag-and-drop support on scanner dropzone
-    ['dragenter', 'dragover'].forEach(name => {
-      scannerDropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        scannerDropzone.classList.add('dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach(name => {
-      scannerDropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        scannerDropzone.classList.remove('dragover');
-      });
-    });
-    scannerDropzone.addEventListener('drop', (e) => {
-      const files = e.dataTransfer.files;
-      if (files.length > 0 && files[0].type.startsWith('image/')) {
-        fileQrScan.files = files;
-        fileQrScan.dispatchEvent(new Event('change'));
+    async function scanQrImageFile(file) {
+      if (!file) return;
+      await stopCamera();
+      const html5QrCode = new Html5Qrcode("cameraReader");
+      try {
+        const result = await html5QrCode.scanFile(file, true);
+        displayScanResult(result);
+      } catch (err) {
+        scanEmptyNotice.innerHTML = `
+          <i class="bi bi-exclamation-triangle fs-1 d-block mb-2 text-warning"></i>
+          <span class="text-white fw-semibold">No QR code found in this image.</span><br>
+          <span class="small text-secondary">Please try a clearer image with good contrast.</span>
+        `;
+        scanEmptyNotice.classList.remove('d-none');
+        scanResultBox.classList.add('d-none');
+      } finally {
+        try { html5QrCode.clear(); } catch {}
       }
-    });
+    }
 
-    fileQrScan.addEventListener('change', async (e) => {
+    window.wireFileDropzone(
+      scannerDropzone,
+      window.isImageDropFile,
+      (files) => scanQrImageFile(files[0]),
+      'Please drop an image file containing a QR code.'
+    );
+
+    fileQrScan.addEventListener('change', (e) => {
       if (e.target.files.length > 0) {
-        const file = e.target.files[0];
-        try {
-          const html5QrCode = new Html5Qrcode("cameraReader");
-          const result = await html5QrCode.scanFile(file, true);
-          displayScanResult(result);
-        } catch (err) {
-          scanEmptyNotice.innerHTML = `
-            <i class="bi bi-exclamation-triangle fs-1 d-block mb-2 text-warning"></i>
-            <span class="text-white fw-semibold">No QR code found in this image.</span><br>
-            <span class="small text-secondary">Please try a clearer image with good contrast.</span>
-          `;
-          scanEmptyNotice.classList.remove('d-none');
-          scanResultBox.classList.add('d-none');
-        }
+        scanQrImageFile(e.target.files[0]);
       }
+      fileQrScan.value = '';
     });
 
     btnStartCamera.addEventListener('click', async () => {
@@ -526,7 +553,7 @@
         scanEmptyNotice.innerHTML = `
           <i class="bi bi-camera-video-off fs-1 d-block mb-2 text-danger"></i>
           <span class="text-white fw-semibold">Camera Access Denied or Unavailable</span><br>
-          <span class="small text-secondary">${err.message || err}</span>
+          <span class="small text-secondary">${escapeQrHtml(err && err.message ? err.message : err)}</span>
         `;
         scanEmptyNotice.classList.remove('d-none');
         scanResultBox.classList.add('d-none');
@@ -555,9 +582,9 @@
       if (scanResultText.value) {
         try {
           await navigator.clipboard.writeText(scanResultText.value);
-          const origHtml = btnCopyScan.innerHTML;
           btnCopyScan.innerHTML = '<i class="bi bi-check-lg me-1 text-success"></i> Copied!';
-          setTimeout(() => { btnCopyScan.innerHTML = origHtml; }, 2000);
+          if (copyScanTimer) clearTimeout(copyScanTimer);
+          copyScanTimer = setTimeout(() => { btnCopyScan.innerHTML = '<i class="bi bi-clipboard me-1"></i> Copy Content'; }, 2000);
         } catch (e) {
           console.warn('Clipboard write failed:', e);
         }

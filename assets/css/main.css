@@ -1,4 +1,5 @@
 @import "../vendor/fonts/fonts.css";
+@import "./ipados-glass.css";
 
 /**
 * Template Name: SnapFolio
@@ -14,19 +15,28 @@
 --------------------------------------------------------------*/
 /* Fonts */
 :root {
-  --default-font: "Roboto",  system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  --heading-font: "Ubuntu",  sans-serif;
-  --nav-font: "Nunito",  sans-serif;
+  --default-font: "SF Pro Display", "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --heading-font: "SF Pro Display", "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --nav-font: "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 
 /* Global Colors - The following color variables are used throughout the website. Updating them here will change the color scheme of the entire website */
 :root { 
-  --background-color: #1f1f1f; /* Background color for the entire website, including individual sections */
+  --background-color: #000000; /* Background color for the entire website, including individual sections */
   --default-color: #ffffff; /* Default color used for the majority of the text content across the entire website */
   --heading-color: #ffffff; /* Color for headings, subheadings and title throughout the website */
-  --accent-color: #ececec; /* Accent color that represents your brand on the website. It's used for buttons, links, and other elements that need to stand out */
-  --surface-color: #232323; /* The surface color is used as a background of boxed elements within sections, such as cards, icon boxes, or other elements that require a visual separation from the global background. */
-  --contrast-color: #310606; /* Contrast color for text, ensuring readability against backgrounds of accent, heading, or default colors. */
+  --accent-color: #0091ff; /* Accent color that represents your brand on the website. It's used for buttons, links, and other elements that need to stand out */
+  --surface-color: #141517; /* The surface color is used as a background of boxed elements within sections, such as cards, icon boxes, or other elements that require a visual separation from the global background. */
+  --contrast-color: #ffffff; /* Contrast color for text, ensuring readability against backgrounds of accent, heading, or default colors. */
+}
+
+html[data-theme="light"] {
+  --background-color: #ffffff;
+  --default-color: #1a1a1a;
+  --heading-color: #000000;
+  --accent-color: #0088ff;
+  --surface-color: #f5f5f7;
+  --contrast-color: #ffffff;
 }
 
 /* Nav Menu Colors - The following color variables are used specifically for the navigation menu. They are separate from the global colors to allow for more customization options */
@@ -57,6 +67,17 @@
 /* Smooth scroll */
 :root {
   scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /*--------------------------------------------------------------
@@ -317,7 +338,7 @@ h6 {
 
 .navmenu .dropdown a,
 .navmenu .dropdown a:focus {
-  color: --nav-dropdown-color;
+  color: var(--nav-dropdown-color);
 }
 
 .navmenu .dropdown a:hover,
@@ -1750,9 +1771,15 @@ section,
   cursor: pointer;
 }
 
-.services .service-card:hover {
-  border-color: rgba(255, 255, 255, 0.2);
+.services .service-card:hover,
+.services .service-card:focus-within {
+  border-color: rgba(255, 255, 255, 0.32);
   transform: translateY(-3px);
+}
+
+.services .service-card:focus-within {
+  outline: 2px solid #ececec;
+  outline-offset: 2px;
 }
 
 .services .service-card:active {
@@ -2639,11 +2666,11 @@ textarea:-ms-input-placeholder,
 
 /* Secondary & Muted Text Contrast */
 .text-secondary {
-  color: rgba(255, 255, 255, 0.65) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
 }
 
 .text-muted {
-  color: rgba(255, 255, 255, 0.5) !important;
+  color: rgba(255, 255, 255, 0.64) !important;
 }
 
 .service-details .nav-pills .nav-link {
@@ -3320,7 +3347,7 @@ textarea:-ms-input-placeholder,
 .railroad-container svg {
   margin: auto;
   flex-shrink: 0;
-  max-width: 100%;
+  max-width: none;
   height: auto;
 }
 .regex-highlight-box,
@@ -3441,6 +3468,10 @@ textarea:-ms-input-placeholder,
   box-shadow: none;
   outline: none;
 }
+.diff-textarea:focus-visible {
+  outline: 2px solid var(--accent-color, #ffffff);
+  outline-offset: 2px;
+}
 .diff-output-container {
   background: #191919;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -3483,21 +3514,21 @@ textarea:-ms-input-placeholder,
   word-break: break-all;
 }
 .diff-added {
-  background: rgba(25, 135, 84, 0.18);
-  color: var(--bs-success, #198754);
+  background: rgba(25, 135, 84, 0.2);
+  color: #6ee7b7;
 }
 .diff-added .diff-sign {
-  color: var(--bs-success, #198754);
+  color: #6ee7b7;
 }
 .diff-removed {
-  background: rgba(220, 53, 69, 0.18);
-  color: var(--bs-danger, #dc3545);
+  background: rgba(220, 53, 69, 0.2);
+  color: #fda4af;
 }
 .diff-removed .diff-sign {
-  color: var(--bs-danger, #dc3545);
+  color: #fda4af;
 }
 .diff-unchanged {
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.72);
 }
 .diff-side-col {
   flex: 1;
@@ -3522,9 +3553,9 @@ textarea:-ms-input-placeholder,
   padding: 1rem 0.5rem;
   text-align: right;
   font-family: var(--bs-font-monospace, monospace);
-  font-size: 0.9rem;
+  font-size: 1rem;
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.55);
   background: #131316;
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   user-select: none;
@@ -3537,10 +3568,16 @@ textarea:-ms-input-placeholder,
   font-size: 1rem;
   line-height: 1.6;
   color: #e2e8f0;
+  white-space: pre-wrap;
+  word-break: break-word;
   outline: none;
   overflow-y: auto;
   max-height: 520px;
   min-height: 380px;
+}
+#editor-area:focus-visible {
+  outline: 2px solid var(--accent-color, #ffffff);
+  outline-offset: -2px;
 }
 #editor-area:empty::before {
   content: attr(placeholder);
@@ -3589,4 +3626,54 @@ textarea:-ms-input-placeholder,
   font-size: 0.8rem;
   font-weight: 600;
   font-family: var(--bs-font-monospace, monospace);
+}
+
+/* Password Generator meter & bulk rows */
+.strength-meter-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.strength-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.bulk-list-box {
+  background: #191919;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--bs-border-radius, 0.375rem);
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.bulk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-family: var(--bs-font-monospace, monospace);
+  font-size: 0.88rem;
+  padding: 0.45rem 0.65rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--bs-border-radius-sm, 0.25rem);
+  word-break: break-all;
+}
+.timer-badge {
+  font-family: var(--bs-font-monospace, monospace);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.group-table {
+  margin-bottom: 0;
+}
+.group-table th,
+.group-table td {
+  border-color: rgba(255, 255, 255, 0.08);
 }

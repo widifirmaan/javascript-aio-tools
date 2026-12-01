@@ -194,18 +194,13 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
-    const RAMPS = {
-      standard: '@%#*+=-:. ',
-      detailed: '$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,"^`\'. ',
-      blocks: '█▓▒░ ',
-      binary: '10 ',
-      minimal: '#. '
-    };
+  <script type="module">
+    import { mapRgbaToAscii } from '../assets/js/core/media-math-core.js';
 
     const asciiFileInput = document.getElementById('asciiFileInput');
     const selectRamp = document.getElementById('selectRamp');
@@ -224,6 +219,7 @@
     let currentImg = null;
     let plainTextResult = '';
     let ansiResult = '';
+    let lastAsciiGrid = null;
 
     sliderWidth.addEventListener('input', () => {
       widthValueLabel.textContent = sliderWidth.value;
@@ -234,28 +230,54 @@
       el.addEventListener('change', renderAscii);
     });
 
+    function loadAsciiImageFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onerror = () => {
+        asciiFileInput.value = '';
+        alert('Failed to read selected image file.');
+      };
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onerror = () => {
+          asciiFileInput.value = '';
+          alert('Unable to decode this image file. Please choose a valid JPG, PNG, WebP, or SVG.');
+        };
+        img.onload = () => {
+          asciiFileInput.value = '';
+          currentImg = img;
+          renderAscii();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     asciiFileInput.addEventListener('change', (e) => {
       if (e.target.files.length > 0) {
-        const file = e.target.files[0];
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onload = () => {
-            currentImg = img;
-            renderAscii();
-          };
-          img.src = event.target.result;
-        };
-        reader.readAsDataURL(file);
+        loadAsciiImageFile(e.target.files[0]);
       }
     });
 
+    window.wireFileDropzone(
+      document.getElementById('dropzoneAscii'),
+      window.isImageDropFile,
+      (files) => loadAsciiImageFile(files[0]),
+      'Please choose an image file (JPG, PNG, WebP, SVG).'
+    );
+
     function renderAscii() {
       if (!currentImg) return;
+      const imgW = currentImg.naturalWidth || currentImg.width;
+      const imgH = currentImg.naturalHeight || currentImg.height;
+      if (!imgW || !imgH) {
+        alert('Unable to convert image with zero width or height.');
+        return;
+      }
 
       const targetWidth = parseInt(sliderWidth.value, 10);
       // Monospace characters are roughly 2:1 height:width, so we scale height by 0.5
-      const aspect = currentImg.height / currentImg.width;
+      const aspect = imgH / imgW;
       const targetHeight = Math.max(1, Math.round(targetWidth * aspect * 0.5));
 
       const offCanvas = document.createElement('canvas');
@@ -265,71 +287,25 @@
       ctx.drawImage(currentImg, 0, 0, targetWidth, targetHeight);
 
       const imgData = ctx.getImageData(0, 0, targetWidth, targetHeight);
-      const pixels = imgData.data;
-
-      const ramp = RAMPS[selectRamp.value] || RAMPS.standard;
-      const rampLen = ramp.length;
-      const invert = checkInvert.checked;
-      const boostContrast = checkHighContrast.checked;
       const colorMode = selectColorMode.value;
+      const mapped = mapRgbaToAscii(imgData.data, targetWidth, targetHeight, {
+        ramp: selectRamp.value,
+        invert: checkInvert.checked,
+        boostContrast: checkHighContrast.checked,
+        colorMode,
+      });
 
-      let plainLines = [];
-      let htmlLines = [];
-      let ansiLines = [];
-
-      for (let y = 0; y < targetHeight; y++) {
-        let plainRow = '';
-        let htmlRow = '';
-        let ansiRow = '';
-
-        for (let x = 0; x < targetWidth; x++) {
-          const idx = (y * targetWidth + x) * 4;
-          let r = pixels[idx];
-          let g = pixels[idx + 1];
-          let b = pixels[idx + 2];
-          const a = pixels[idx + 3];
-
-          if (a === 0) {
-            plainRow += ' ';
-            htmlRow += '&nbsp;';
-            ansiRow += ' ';
-            continue;
-          }
-
-          // Perceived luminance formula (ITU-R BT.601)
-          let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-
-          if (boostContrast) {
-            lum = lum < 0.5 ? Math.pow(lum * 2, 1.5) / 2 : 1 - Math.pow((1 - lum) * 2, 1.5) / 2;
-          }
-
-          if (invert) {
-            lum = 1 - lum;
-          }
-
-          const charIdx = Math.min(rampLen - 1, Math.floor(lum * rampLen));
-          const char = ramp[charIdx];
-
-          plainRow += char;
-
-          if (colorMode === 'colorHtml') {
-            const safeChar = char === ' ' ? '&nbsp;' : (char === '<' ? '&lt;' : (char === '>' ? '&gt;' : char));
-            htmlRow += `<span style="color:rgb(${r},${g},${b})">${safeChar}</span>`;
-          } else if (colorMode === 'ansi') {
-            ansiRow += `\x1b[38;2;${r};${g};${b}m${char}\x1b[0m`;
-          }
-        }
-
-        plainLines.push(plainRow);
-        if (colorMode === 'colorHtml') htmlLines.push(htmlRow);
-        if (colorMode === 'ansi') ansiLines.push(ansiRow);
-      }
-
-      plainTextResult = plainLines.join('\n');
-      ansiResult = ansiLines.join('\n');
+      plainTextResult = mapped.plain;
+      ansiResult = mapped.ansi;
+      lastAsciiGrid = {
+        pixels: imgData.data,
+        width: targetWidth,
+        height: targetHeight,
+        colorMode,
+      };
 
       if (colorMode === 'colorHtml') {
-        asciiOutputBox.innerHTML = htmlLines.join('<br>');
+        asciiOutputBox.innerHTML = mapped.html;
       } else {
         asciiOutputBox.textContent = plainTextResult;
       }
@@ -337,17 +313,19 @@
       asciiStats.textContent = `${targetWidth} × ${targetHeight} cols (${plainTextResult.length.toLocaleString()} chars)`;
     }
 
+    let copyAsciiTimer = null;
     btnCopyText.addEventListener('click', () => {
       const mode = selectColorMode.value;
       const textToCopy = mode === 'ansi' ? ansiResult : plainTextResult;
       if (!textToCopy) return;
 
       navigator.clipboard.writeText(textToCopy).then(() => {
-        btnCopyText.innerHTML = '<i class="bi bi-check2 text-success me-1"></i> Copied!';
-        setTimeout(() => {
-          btnCopyText.innerHTML = '<i class="bi bi-clipboard me-1"></i> Copy';
+        btnCopyText.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+        if (copyAsciiTimer) clearTimeout(copyAsciiTimer);
+        copyAsciiTimer = setTimeout(() => {
+          btnCopyText.innerHTML = '<i class="bi bi-clipboard"></i>';
         }, 1500);
-      });
+      }).catch((e) => console.warn('Clipboard copy failed:', e));
     });
 
     btnDownloadTxt.addEventListener('click', () => {
@@ -357,17 +335,22 @@
       const a = document.createElement('a');
       a.href = url;
       a.download = 'ascii_art.txt';
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
     });
 
     btnDownloadPng.addEventListener('click', () => {
       if (!plainTextResult) return;
       const lines = plainTextResult.split('\n');
       const fontSize = 12;
-      const charWidth = 7.2;
-      const lineHeight = 12;
+      const lineHeight = 13;
       const padding = 20;
+
+      const probeCtx = document.createElement('canvas').getContext('2d');
+      probeCtx.font = `${fontSize}px 'Fira Code', 'Courier New', monospace`;
+      const charWidth = Math.max(7.2, probeCtx.measureText('W').width);
 
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(lines[0].length * charWidth + padding * 2);
@@ -377,21 +360,37 @@
       ctx.fillStyle = '#0d0d12';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      ctx.font = `${fontSize}px 'Courier New', monospace`;
-      ctx.fillStyle = '#38bdf8';
+      ctx.font = `${fontSize}px 'Fira Code', 'Courier New', monospace`;
       ctx.textBaseline = 'top';
 
-      lines.forEach((line, i) => {
-        ctx.fillText(line, padding, padding + i * lineHeight);
-      });
+      if (lastAsciiGrid && lastAsciiGrid.colorMode !== 'mono') {
+        const { pixels, width: gw, height: gh } = lastAsciiGrid;
+        for (let y = 0; y < gh && y < lines.length; y++) {
+          const line = lines[y];
+          for (let x = 0; x < gw && x < line.length; x++) {
+            const idx = (y * gw + x) * 4;
+            if (pixels[idx + 3] < 16) continue;
+            ctx.fillStyle = `rgb(${pixels[idx]},${pixels[idx + 1]},${pixels[idx + 2]})`;
+            ctx.fillText(line[x], padding + x * charWidth, padding + y * lineHeight);
+          }
+        }
+      } else {
+        ctx.fillStyle = '#38bdf8';
+        lines.forEach((line, i) => {
+          ctx.fillText(line, padding, padding + i * lineHeight);
+        });
+      }
 
       canvas.toBlob((blob) => {
+        if (!blob) return;
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = 'ascii_art.png';
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
       });
     });
 

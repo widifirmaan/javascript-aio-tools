@@ -76,7 +76,7 @@
               <div class="tab-content" id="pdfTabsContent">
                 <!-- TAB 1: MERGE PDF -->
                 <div class="tab-pane fade show active" id="merge-pane" role="tabpanel">
-                  <div class="tool-dropzone mb-4" onclick="document.getElementById('mergeFileInput').click()">
+                  <div id="dropzoneMergePdf" class="tool-dropzone mb-4" onclick="document.getElementById('mergeFileInput').click()">
                     <i class="bi bi-file-earmark-pdf fs-1 text-secondary mb-2"></i>
                     <h5 class="mt-2 mb-1 text-white fw-semibold">Choose PDF files to merge</h5>
                     <p class="text-secondary small mb-3">Select two or more PDF files</p>
@@ -85,6 +85,8 @@
                       <i class="bi bi-folder2-open me-1"></i> Browse PDF Files
                     </button>
                   </div>
+
+                  <div id="mergeWarningBanner" class="alert alert-warning py-2 small d-none mb-3" role="alert"></div>
 
                   <div id="mergeFileListSection" class="d-none mb-4">
                     <div id="mergeFileList" class="mb-3"></div>
@@ -124,7 +126,7 @@
 
                 <!-- TAB 2: IMAGES TO PDF -->
                 <div class="tab-pane fade" id="img2pdf-pane" role="tabpanel">
-                  <div class="tool-dropzone mb-4" onclick="document.getElementById('img2pdfInput').click()">
+                  <div id="dropzoneImg2Pdf" class="tool-dropzone mb-4" onclick="document.getElementById('img2pdfInput').click()">
                     <i class="bi bi-images fs-1 text-secondary mb-2"></i>
                     <h5 class="mt-2 mb-1 text-white fw-semibold">Choose images to convert</h5>
                     <p class="text-secondary small mb-3">Supports JPG, PNG, and WebP formats</p>
@@ -134,17 +136,19 @@
                     </button>
                   </div>
 
+                  <div id="imgWarningBanner" class="alert alert-warning py-2 small d-none mb-3" role="alert"></div>
+
                   <div id="imgListSection" class="d-none mb-4">
                     <div class="row g-2 mb-3">
                       <div class="col-md-6">
-                        <label class="form-label text-secondary small fw-semibold mb-1">Page Layout:</label>
+                        <label for="imgPageSize" class="form-label text-secondary small fw-semibold mb-1">Page Layout:</label>
                         <select id="imgPageSize" class="form-select form-select-sm">
                           <option value="a4" selected>Standard A4 (Fit to Page)</option>
                           <option value="original">Original Image Dimensions</option>
                         </select>
                       </div>
                       <div class="col-md-6">
-                        <label class="form-label text-secondary small fw-semibold mb-1">Page Orientation:</label>
+                        <label for="imgOrientation" class="form-label text-secondary small fw-semibold mb-1">Page Orientation:</label>
                         <select id="imgOrientation" class="form-select form-select-sm">
                           <option value="auto" selected>Auto (Based on aspect ratio)</option>
                           <option value="portrait">Portrait</option>
@@ -254,18 +258,14 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
-    const formatBytes = (bytes) => {
-      if (bytes === 0) return '0 Bytes';
-      const k = 1024;
-      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    };
+  <script type="module">
+    import { formatBytes } from '../assets/js/core/encoding-core.js';
+    import { computePdfImagePlacement } from '../assets/js/core/media-math-core.js';
 
     // MERGE PDF LOGIC
     let mergeFiles = [];
@@ -279,18 +279,47 @@
     const mergeResultInfo = document.getElementById('mergeResultInfo');
     const btnDownloadMerged = document.getElementById('btnDownloadMerged');
 
-    mergeFileInput.addEventListener('change', (e) => {
-      const files = Array.from(e.target.files).filter(f => f.type === 'application/pdf');
+    const mergeWarningBanner = document.getElementById('mergeWarningBanner');
+
+    function addMergeFiles(rawFiles) {
+      const all = Array.from(rawFiles || []);
+      const files = all.filter(window.isPdfDropFile);
+      const skipped = all.length - files.length;
       if (files.length > 0) {
         mergeFiles = mergeFiles.concat(files);
+        mergeResultBox.classList.add('d-none');
         updateMergeFileList();
       }
+      if (skipped > 0) {
+        mergeWarningBanner.textContent = `${skipped} unsupported file(s) skipped. Only valid PDF (.pdf) files can be merged.`;
+        mergeWarningBanner.classList.remove('d-none');
+        if (files.length === 0) alert('Please select valid PDF files (.pdf).');
+      } else if (files.length > 0) {
+        mergeWarningBanner.classList.add('d-none');
+      }
+    }
+
+    mergeFileInput.addEventListener('change', (e) => {
+      addMergeFiles(e.target.files);
       mergeFileInput.value = '';
     });
 
+    window.wireFileDropzone(
+      document.getElementById('dropzoneMergePdf'),
+      window.isPdfDropFile,
+      (files) => addMergeFiles(files),
+      'Please drop valid PDF files (.pdf).'
+    );
+
     btnClearMerge.addEventListener('click', () => {
       mergeFiles = [];
+      mergeWarningBanner.classList.add('d-none');
       updateMergeFileList();
+      if (btnDownloadMerged.dataset.blobUrl) {
+        URL.revokeObjectURL(btnDownloadMerged.dataset.blobUrl);
+        delete btnDownloadMerged.dataset.blobUrl;
+      }
+      btnDownloadMerged.removeAttribute('href');
       mergeResultBox.classList.add('d-none');
     });
 
@@ -311,15 +340,16 @@
           <div class="d-flex align-items-center gap-2 text-truncate">
             <span class="text-secondary small fw-bold me-1">#${idx + 1}</span>
             <i class="bi bi-file-earmark-pdf fs-5 text-secondary"></i>
-            <span class="text-white text-truncate fw-medium">${file.name}</span>
+            <span class="text-white text-truncate fw-medium js-pdf-name"></span>
             <small class="text-secondary">(${formatBytes(file.size)})</small>
           </div>
           <div class="d-flex gap-1 flex-shrink-0">
-            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="moveMergeFile(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up"><i class="bi bi-arrow-up"></i></button>
-            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="moveMergeFile(${idx}, 1)" ${idx === mergeFiles.length - 1 ? 'disabled' : ''} title="Move Down"><i class="bi bi-arrow-down"></i></button>
-            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="removeMergeFile(${idx})" title="Remove"><i class="bi bi-x"></i></button>
+            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="moveMergeFile(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move Up"><i class="bi bi-arrow-up"></i></button>
+            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="moveMergeFile(${idx}, 1)" ${idx === mergeFiles.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move Down"><i class="bi bi-arrow-down"></i></button>
+            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="removeMergeFile(${idx})" title="Remove" aria-label="Remove"><i class="bi bi-x"></i></button>
           </div>
         `;
+        item.querySelector('.js-pdf-name').textContent = file.name;
         mergeFileList.appendChild(item);
       });
     }
@@ -330,11 +360,13 @@
       const temp = mergeFiles[idx];
       mergeFiles[idx] = mergeFiles[targetIdx];
       mergeFiles[targetIdx] = temp;
+      mergeResultBox.classList.add('d-none');
       updateMergeFileList();
     };
 
     window.removeMergeFile = function(idx) {
       mergeFiles.splice(idx, 1);
+      mergeResultBox.classList.add('d-none');
       updateMergeFileList();
     };
 
@@ -345,7 +377,7 @@
       }
 
       btnMergePdf.disabled = true;
-      btnMergePdf.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Merging PDFs...';
+      btnMergePdf.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
 
       try {
         const mergedPdf = await PDFLib.PDFDocument.create();
@@ -359,11 +391,14 @@
 
         const mergedPdfBytes = await mergedPdf.save();
         const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+        if (btnDownloadMerged.dataset.blobUrl) URL.revokeObjectURL(btnDownloadMerged.dataset.blobUrl);
         const url = URL.createObjectURL(blob);
+        btnDownloadMerged.dataset.blobUrl = url;
 
-        mergeResultInfo.textContent = `merged_${Date.now()}.pdf (${formatBytes(blob.size)}) - ${mergedPdf.getPageCount()} pages`;
+        const ts = Date.now();
+        mergeResultInfo.textContent = `merged_${ts}.pdf (${formatBytes(blob.size)}) - ${mergedPdf.getPageCount()} pages`;
         btnDownloadMerged.href = url;
-        btnDownloadMerged.download = `merged_${Date.now()}.pdf`;
+        btnDownloadMerged.download = `merged_${ts}.pdf`;
         mergeResultBox.classList.remove('d-none');
 
         btnDownloadMerged.click();
@@ -372,7 +407,7 @@
         alert('Failed to merge PDFs: ' + err.message);
       } finally {
         btnMergePdf.disabled = false;
-        btnMergePdf.innerHTML = '<i class="bi bi-intersect me-1"></i> Merge Files Now';
+        btnMergePdf.innerHTML = '<i class="bi bi-intersect"></i>';
       }
     });
 
@@ -388,22 +423,58 @@
     const imgResultInfo = document.getElementById('imgResultInfo');
     const btnDownloadImgPdf = document.getElementById('btnDownloadImgPdf');
 
-    img2pdfInput.addEventListener('change', (e) => {
-      const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
+    const imgWarningBanner = document.getElementById('imgWarningBanner');
+
+    function addImgFiles(rawFiles) {
+      const all = Array.from(rawFiles || []);
+      const files = all.filter(window.isImageDropFile);
+      const skipped = all.length - files.length;
       if (files.length > 0) {
         imgFiles = imgFiles.concat(files);
+        imgResultBox.classList.add('d-none');
         updateImgFileList();
       }
+      if (skipped > 0) {
+        imgWarningBanner.textContent = `${skipped} unsupported file(s) skipped. Only image files (JPG, PNG, WebP) can be added.`;
+        imgWarningBanner.classList.remove('d-none');
+        if (files.length === 0) alert('Please select valid image files (JPG, PNG, WebP).');
+      } else if (files.length > 0) {
+        imgWarningBanner.classList.add('d-none');
+      }
+    }
+
+    img2pdfInput.addEventListener('change', (e) => {
+      addImgFiles(e.target.files);
       img2pdfInput.value = '';
     });
 
+    window.wireFileDropzone(
+      document.getElementById('dropzoneImg2Pdf'),
+      window.isImageDropFile,
+      (files) => addImgFiles(files),
+      'Please drop valid image files (JPG, PNG, WebP).'
+    );
+
     btnClearImgs.addEventListener('click', () => {
       imgFiles = [];
+      imgWarningBanner.classList.add('d-none');
       updateImgFileList();
+      if (btnDownloadImgPdf.dataset.blobUrl) {
+        URL.revokeObjectURL(btnDownloadImgPdf.dataset.blobUrl);
+        delete btnDownloadImgPdf.dataset.blobUrl;
+      }
+      btnDownloadImgPdf.removeAttribute('href');
       imgResultBox.classList.add('d-none');
     });
 
+    let imgThumbUrls = [];
+    function revokeImgThumbUrls() {
+      imgThumbUrls.forEach(u => URL.revokeObjectURL(u));
+      imgThumbUrls = [];
+    }
+
     function updateImgFileList() {
+      revokeImgThumbUrls();
       imgFileCount.textContent = imgFiles.length;
       if (imgFiles.length === 0) {
         imgListSection.classList.add('d-none');
@@ -417,21 +488,23 @@
         const item = document.createElement('div');
         item.className = 'file-item-card';
         const url = URL.createObjectURL(file);
+        imgThumbUrls.push(url);
         item.innerHTML = `
           <div class="d-flex align-items-center gap-3 text-truncate">
             <span class="text-secondary small fw-bold me-1">#${idx + 1}</span>
             <img src="${url}" class="image-preview-thumb" alt="Preview">
             <div class="text-truncate">
-              <div class="text-white text-truncate fw-medium">${file.name}</div>
+              <div class="text-white text-truncate fw-medium js-img-name"></div>
               <small class="text-secondary">${formatBytes(file.size)}</small>
             </div>
           </div>
           <div class="d-flex gap-1 flex-shrink-0">
-            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="moveImgFile(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up"><i class="bi bi-arrow-up"></i></button>
-            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="moveImgFile(${idx}, 1)" ${idx === imgFiles.length - 1 ? 'disabled' : ''} title="Move Down"><i class="bi bi-arrow-down"></i></button>
-            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="removeImgFile(${idx})" title="Remove"><i class="bi bi-x"></i></button>
+            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="moveImgFile(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move Up"><i class="bi bi-arrow-up"></i></button>
+            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="moveImgFile(${idx}, 1)" ${idx === imgFiles.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move Down"><i class="bi bi-arrow-down"></i></button>
+            <button type="button" class="btn btn-outline-secondary btn-icon btn-sm" onclick="removeImgFile(${idx})" title="Remove" aria-label="Remove"><i class="bi bi-x"></i></button>
           </div>
         `;
+        item.querySelector('.js-img-name').textContent = file.name;
         imgFileList.appendChild(item);
       });
     }
@@ -442,11 +515,13 @@
       const temp = imgFiles[idx];
       imgFiles[idx] = imgFiles[targetIdx];
       imgFiles[targetIdx] = temp;
+      imgResultBox.classList.add('d-none');
       updateImgFileList();
     };
 
     window.removeImgFile = function(idx) {
       imgFiles.splice(idx, 1);
+      imgResultBox.classList.add('d-none');
       updateImgFileList();
     };
 
@@ -457,7 +532,7 @@
       }
 
       btnConvertImg2Pdf.disabled = true;
-      btnConvertImg2Pdf.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Building PDF...';
+      btnConvertImg2Pdf.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
 
       try {
         const pdfDoc = await PDFLib.PDFDocument.create();
@@ -466,43 +541,37 @@
 
         for (const file of imgFiles) {
           const arrayBuffer = await file.arrayBuffer();
+          const lowerName = (file.name || '').toLowerCase();
           let img = null;
-          if (file.type === 'image/jpeg' || file.name.endsWith('.jpg') || file.name.endsWith('.jpeg')) {
+          if (file.type === 'image/jpeg' || file.type === 'image/jpg' || lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) {
             img = await pdfDoc.embedJpg(arrayBuffer);
-          } else if (file.type === 'image/png' || file.name.endsWith('.png')) {
+          } else if (file.type === 'image/png' || lowerName.endsWith('.png')) {
             img = await pdfDoc.embedPng(arrayBuffer);
           } else {
             const pngBytes = await convertBlobToPngBytes(file);
             img = await pdfDoc.embedPng(pngBytes);
           }
 
-          let pageW, pageH;
-          if (pageSizeMode === 'a4') {
-            const isLandscape = orientationMode === 'landscape' || (orientationMode === 'auto' && img.width > img.height);
-            pageW = isLandscape ? 841.89 : 595.28;
-            pageH = isLandscape ? 595.28 : 841.89;
-          } else {
-            pageW = img.width;
-            pageH = img.height;
-          }
-
+          const { pageW, pageH, scaledW, scaledH, x, y } = computePdfImagePlacement(
+            img.width,
+            img.height,
+            pageSizeMode,
+            orientationMode
+          );
           const page = pdfDoc.addPage([pageW, pageH]);
-          const scale = Math.min((pageW - 40) / img.width, (pageH - 40) / img.height);
-          const scaledW = img.width * scale;
-          const scaledH = img.height * scale;
-          const x = (pageW - scaledW) / 2;
-          const y = (pageH - scaledH) / 2;
-
           page.drawImage(img, { x, y, width: scaledW, height: scaledH });
         }
 
         const pdfBytes = await pdfDoc.save();
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        if (btnDownloadImgPdf.dataset.blobUrl) URL.revokeObjectURL(btnDownloadImgPdf.dataset.blobUrl);
         const url = URL.createObjectURL(blob);
+        btnDownloadImgPdf.dataset.blobUrl = url;
 
-        imgResultInfo.textContent = `compiled_${Date.now()}.pdf (${formatBytes(blob.size)}) - ${imgFiles.length} pages`;
+        const ts = Date.now();
+        imgResultInfo.textContent = `compiled_${ts}.pdf (${formatBytes(blob.size)}) - ${imgFiles.length} pages`;
         btnDownloadImgPdf.href = url;
-        btnDownloadImgPdf.download = `compiled_${Date.now()}.pdf`;
+        btnDownloadImgPdf.download = `compiled_${ts}.pdf`;
         imgResultBox.classList.remove('d-none');
 
         btnDownloadImgPdf.click();
@@ -511,7 +580,7 @@
         alert('Failed to convert images to PDF: ' + err.message);
       } finally {
         btnConvertImg2Pdf.disabled = false;
-        btnConvertImg2Pdf.innerHTML = '<i class="bi bi-file-earmark-pdf me-1"></i> Build PDF Document';
+        btnConvertImg2Pdf.innerHTML = '<i class="bi bi-file-earmark-pdf"></i>';
       }
     });
 
@@ -520,17 +589,25 @@
         const url = URL.createObjectURL(file);
         const image = new Image();
         image.onload = () => {
+          URL.revokeObjectURL(url);
           const canvas = document.createElement('canvas');
           canvas.width = image.width;
           canvas.height = image.height;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(image, 0, 0);
           canvas.toBlob(async (b) => {
+            if (!b) {
+              reject(new Error('Failed to encode image bitmap as PNG.'));
+              return;
+            }
             const ab = await b.arrayBuffer();
             resolve(ab);
           }, 'image/png');
         };
-        image.onerror = reject;
+        image.onerror = (err) => {
+          URL.revokeObjectURL(url);
+          reject(err);
+        };
         image.src = url;
       });
     }

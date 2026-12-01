@@ -33,39 +33,102 @@
 </head>
 
 <body class="index-page">
-  <main class="main">
-    <section id="services" class="services section">
-      <div class="container" data-aos="fade-up" data-aos-delay="100">
-        <div class="service-header mb-4 pb-2">
-          <div class="row align-items-center text-center text-lg-start">
-            <div class="col-lg-8 col-md-12">
-              <div class="service-intro">
-                <h1 class="service-heading mb-0">
-                  WIDIFIRMAAN <span class="fw-light text-secondary fs-3 fs-md-2">| Free Stuff</span>
-                </h1>
-              </div>
-            </div>
-            <div class="col-lg-4 col-md-12 mt-3 mt-lg-0">
-              <div class="service-summary">
-                <p class="mb-0 text-secondary">
-                  Access 35 client-side utilities and creative studios right inside your browser. Zero server uploads, completely free.
-                </p>
-              </div>
-            </div>
-          </div>
+  <div class="ios-shell" id="iosShell">
+    <div class="ios-sidebar-backdrop" id="iosSidebarBackdrop" aria-hidden="true"></div>
+
+    <aside class="ios-sidebar" id="iosSidebar" aria-label="iPadOS Workspace Sidebar">
+      <div class="ios-sidebar__toolbar">
+        <button type="button" class="ios-glass-pill-btn" data-theme-toggle aria-label="Switch Light or Dark theme">
+          <i class="bi bi-sun" aria-hidden="true"></i>
+          <span data-theme-label>Light</span>
+        </button>
+        <div class="ios-sidebar__toolbar-trailing">
+          <button type="button" class="ios-glass-btn" data-open-cloud-action title="Creative Cloud" aria-label="Open Creative Cloud">
+            <i class="bi bi-cloud" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="ios-glass-btn" id="iosSidebarCloseBtn" title="Toggle Sidebar" aria-label="Collapse sidebar">
+            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="ios-search-wrap">
+        <div class="ios-search-field">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" id="tool-search-input" class="ios-search-input" placeholder="Search 35 tools..." aria-label="Search browser tools">
+          <button type="button" id="tool-search-clear" class="ios-search-clear" aria-label="Clear search">
+            <i class="bi bi-x" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <nav class="ios-sidebar__list" aria-label="Tool categories">
+        <button type="button" class="ios-sidebar-row is-selected" data-sidebar-filter="all">
+          <span class="ios-sidebar-row__leading">
+            <span class="ios-sidebar-row__icon"><i class="bi bi-grid-fill" aria-hidden="true"></i></span>
+            <span class="ios-sidebar-row__title">All Tools</span>
+          </span>
+          <span class="ios-sidebar-row__detail">35</span>
+        </button>
+        <button type="button" class="ios-sidebar-row" data-sidebar-filter="utilities">
+          <span class="ios-sidebar-row__leading">
+            <span class="ios-sidebar-row__icon"><i class="bi bi-tools" aria-hidden="true"></i></span>
+            <span class="ios-sidebar-row__title">Utilities</span>
+          </span>
+          <span class="ios-sidebar-row__detail">23</span>
+        </button>
+        <button type="button" class="ios-sidebar-row" data-sidebar-filter="graphics">
+          <span class="ios-sidebar-row__leading">
+            <span class="ios-sidebar-row__icon"><i class="bi bi-palette2" aria-hidden="true"></i></span>
+            <span class="ios-sidebar-row__title">Graphics &amp; Design</span>
+          </span>
+          <span class="ios-sidebar-row__detail">4</span>
+        </button>
+        <button type="button" class="ios-sidebar-row" data-sidebar-filter="media">
+          <span class="ios-sidebar-row__leading">
+            <span class="ios-sidebar-row__icon"><i class="bi bi-film" aria-hidden="true"></i></span>
+            <span class="ios-sidebar-row__title">Video &amp; Audio</span>
+          </span>
+          <span class="ios-sidebar-row__detail">3</span>
+        </button>
+        <button type="button" class="ios-sidebar-row" data-sidebar-filter="office">
+          <span class="ios-sidebar-row__leading">
+            <span class="ios-sidebar-row__icon"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i></span>
+            <span class="ios-sidebar-row__title">Office &amp; CAD</span>
+          </span>
+          <span class="ios-sidebar-row__detail">5</span>
+        </button>
+      </nav>
+
+      <button type="button" class="ios-section-toggle" data-section-target="iosSectionStudios" aria-expanded="true">
+        <span>Creative Studios</span>
+        <span class="ios-section-toggle__trailing">
+          <span>12</span>
+          <i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </span>
+      </button>
+      <div class="ios-sidebar__sublist" id="iosSectionStudios"></div>
+
+      <button type="button" class="ios-section-toggle" data-section-target="iosSectionUtilities" aria-expanded="false">
+        <span>Browser Utilities</span>
+        <span class="ios-section-toggle__trailing">
+          <span>23</span>
+          <i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </span>
+      </button>
+      <div class="ios-sidebar__sublist" id="iosSectionUtilities" hidden></div>
+    </aside>
+
+    <div class="ios-content">
+      <header class="ios-toolbar-top">
+        <div class="ios-toolbar-top__leading">
+          <button type="button" class="ios-glass-btn" id="iosSidebarToggleBtn" title="Toggle Sidebar" aria-label="Toggle navigation sidebar" aria-controls="iosSidebar" aria-expanded="true">
+            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+          </button>
+          <span class="ios-toolbar-top__brand">WIDIFIRMAAN</span>
         </div>
 
-        <div id="craftCloudBar" class="craft-cloud-bar" aria-live="polite">
-          <div class="craft-cloud-bar__info">
-            <span class="craft-cloud-pill craft-cloud-pill--guest">
-              <i class="bi bi-shield-lock" aria-hidden="true"></i>
-              <span>Guest (Local Only)</span>
-            </span>
-            <p class="craft-cloud-bar__sub">Checking Creative Cloud session...</p>
-          </div>
-        </div>
-
-        <div id="tool-filter-bar" class="tool-filter-bar" role="group" aria-label="Filter browser tools by category">
+        <div id="tool-filter-bar" class="tool-filter-bar ios-tab-bar" role="group" aria-label="Filter browser tools by category">
           <button type="button" class="tool-filter-btn active" data-filter="all" aria-pressed="true">All (35)</button>
           <button type="button" class="tool-filter-btn" data-filter="utilities" aria-pressed="false">Utilities (23)</button>
           <button type="button" class="tool-filter-btn" data-filter="graphics" aria-pressed="false">Graphics &amp; Design (4)</button>
@@ -73,8 +136,57 @@
           <button type="button" class="tool-filter-btn" data-filter="office" aria-pressed="false">Office &amp; CAD (5)</button>
         </div>
 
-        <h2 class="visually-hidden">Available Browser Tools</h2>
-        <div class="row g-3 g-md-4" id="tool-grid">
+        <div class="ios-toolbar-top__trailing">
+          <button type="button" class="ios-glass-btn" data-theme-toggle title="Switch Light or Dark theme" aria-label="Switch Light or Dark theme">
+            <i class="bi bi-sun" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="ios-glass-btn" data-open-cloud-action title="Creative Cloud" aria-label="Open Creative Cloud">
+            <i class="bi bi-cloud-check" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="main">
+        <section id="services" class="services section">
+          <div class="container-fluid px-0 px-lg-2" data-aos="fade-up" data-aos-delay="100">
+            <div class="service-header mb-4 pb-2">
+              <div class="row align-items-end text-start">
+                <div class="col-lg-8 col-md-12">
+                  <div class="service-intro">
+                    <h1 class="service-heading mb-0">
+                      WIDIFIRMAAN <span class="fw-light fs-4 fs-md-3">| Free Stuff</span>
+                    </h1>
+                  </div>
+                </div>
+                <div class="col-lg-4 col-md-12 mt-2 mt-lg-0">
+                  <div class="service-summary">
+                    <p class="mb-0 text-secondary">
+                      35 client-side utilities &amp; creative studios right inside your browser. Zero server uploads.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ios-mobile-search">
+              <div class="ios-search-field">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" id="tool-search-input-mobile" class="ios-search-input" placeholder="Search 35 tools..." aria-label="Search browser tools">
+              </div>
+            </div>
+
+            <div id="craftCloudBar" class="craft-cloud-bar" aria-live="polite">
+              <div class="craft-cloud-bar__info">
+                <span class="craft-cloud-pill craft-cloud-pill--guest">
+                  <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                  <span>Guest (Local Only)</span>
+                </span>
+                <p class="craft-cloud-bar__sub">Checking Creative Cloud session...</p>
+              </div>
+            </div>
+
+            <h2 class="visually-hidden">Available Browser Tools</h2>
+            <div class="row g-3 g-md-4" id="tool-grid">
           <!-- 1. Image Compressor -->
           <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="100">
             <div class="service-card position-relative z-1">
@@ -775,12 +887,16 @@
             </div>
           </div>
         </div>
+        <div id="tool-search-empty" class="ios-empty-search d-none mt-4" role="status">
+          <p class="mb-2 fw-semibold">No matching tools found.</p>
+          <button type="button" id="tool-search-reset-btn" class="ios-glass-pill-btn">Show All 35 Tools</button>
+        </div>
       </div>
     </section>
   </main>
 
   <footer id="footer" class="footer position-relative">
-    <div class="container">
+    <div class="container-fluid px-4">
       <div class="copyright text-center">
         <p>© <span>Copyright</span> <strong class="px-1 sitename">WIDIFIRMAAN</strong> <span>All Rights Reserved</span></p>
       </div>
@@ -789,9 +905,11 @@
       </div>
     </div>
   </footer>
+    </div>
+  </div>
 
   <!-- Scroll Top -->
-  <a href="#" id="scroll-top" class="scroll-top d-flex align-items-center justify-content-center"><i
+  <a href="#" id="scroll-top" class="scroll-top d-flex align-items-center justify-content-center" aria-label="Scroll to top"><i
       class="bi bi-arrow-up-short"></i></a>
 
   <!-- Preloader -->
@@ -802,6 +920,7 @@
   <script src="assets/vendor/aos/aos.js"></script>
 
   <!-- Main JS File -->
+  <script src="assets/js/ios-theme.js"></script>
   <script src="assets/js/cloud-client.js"></script>
   <script src="assets/js/main.js"></script>
 

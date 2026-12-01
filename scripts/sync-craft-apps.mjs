@@ -13,6 +13,7 @@ const DIST_DIR = path.join(ROOT, 'dist');
 
 const STATIC_ROOT_ITEMS = [
   'index.html',
+  '404.html',
   'robots.txt',
   'sitemap.xml',
   '_headers',
@@ -243,49 +244,147 @@ function resolveChunkEntry(input) {
   return CHUNK_MAP[relPath] || null;
 }
 
-function buildChunkedResponse(meta, init) {
+async function buildChunkedResponse(meta, input, init) {
   const partUrls = meta.parts.map((part) => new URL(part, BASE_DIR_URL).href);
-  const fetchInit = init && typeof init === "object"
-    ? {
-        credentials: init.credentials || "same-origin",
-        signal: init.signal,
-        cache: init.cache,
-      }
-    : { credentials: "same-origin" };
+  const reqMethod = String(
+    (init && typeof init === "object" && init.method) ||
+    (input && typeof input === "object" && "method" in input && input.method) ||
+    "GET"
+  ).toUpperCase();
+  if (reqMethod === "HEAD") {
+    return new Response(null, {
+      status: 200,
+      statusText: "OK",
+      headers: {
+        "Content-Type": "application/wasm",
+        "Content-Length": String(meta.size),
+      },
+    });
+  }
 
-  // Start part requests immediately and enqueue their byte streams strictly in part order
-  // so WebAssembly.compileStreaming can compile while later parts finish downloading.
-  const pendingResponses = partUrls.map((url) => ORIG_FETCH(url, fetchInit));
-  let partIndex = 0;
-  let activeReader = null;
+  const streamAbort = new AbortController();
+  const callerSignal =
+    (init && typeof init === "object" && init.signal) ||
+    (input && typeof input === "object" && "signal" in input ? input.signal : undefined);
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      streamAbort.abort(callerSignal.reason);
+    } else {
+      callerSignal.addEventListener("abort", () => streamAbort.abort(callerSignal.reason), { once: true });
+    }
+  }
+  const fetchInit = {
+    credentials:
+      (init && typeof init === "object" && init.credentials) ||
+      (input && typeof input === "object" && "credentials" in input && input.credentials) ||
+      "same-origin",
+    signal: streamAbort.signal,
+  };
+  const cacheOpt =
+    (init && typeof init === "object" && init.cache) ||
+    (input && typeof input === "object" && "cache" in input ? input.cache : undefined);
+  if (cacheOpt) {
+    fetchInit.cache = cacheOpt;
+  }
+
+  async function fetchPartWithRetry(url) {
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await ORIG_FETCH(url, fetchInit);
+        if (res.status >= 500 && attempt === 0 && !streamAbort.signal.aborted) {
+          await new Promise((r) => setTimeout(r, 300));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        lastErr = err;
+        if (attempt === 0 && !streamAbort.signal.aborted && (!callerSignal || !callerSignal.aborted)) {
+          await new Promise((r) => setTimeout(r, 300));
+          continue;
+        }
+        return { __fetchError: err };
+      }
+    }
+    return { __fetchError: lastErr || new TypeError("Failed to fetch") };
+  }
+
+  // Bounded 2-chunk pipeline: inspect part 0 cleanly before opening a 200 stream, then
+  // prefetch part (i+1) while streaming part i to avoid HTTP/3 QUIC multi-stream drops.
+  const pendingResponses = new Array(partUrls.length);
+  function getPartPromise(idx) {
+    if (idx < 0 || idx >= partUrls.length) return null;
+    if (!pendingResponses[idx]) {
+      pendingResponses[idx] = fetchPartWithRetry(partUrls[idx]);
+    }
+    return pendingResponses[idx];
+  }
+
+  const firstResp = await getPartPromise(0);
+  if (!firstResp || firstResp.__fetchError) {
+    const firstErr = (firstResp && firstResp.__fetchError) || streamAbort.signal.reason || new TypeError("Failed to fetch");
+    if (!streamAbort.signal.aborted) streamAbort.abort(firstErr);
+    throw firstErr;
+  }
+  if (!firstResp.ok || !firstResp.body) {
+    const chunkErr = new Error(\`Failed loading WASM chunk (\${firstResp.status}): \${firstResp.url}\`);
+    if (!streamAbort.signal.aborted) streamAbort.abort(chunkErr);
+    return firstResp;
+  }
+
+  let partIndex = 1;
+  if (partUrls.length > 1) getPartPromise(1);
+  let activeReader = firstResp.body.getReader();
 
   const stream = new ReadableStream({
     async pull(controller) {
       while (true) {
+        if (streamAbort.signal.aborted) {
+          controller.error(streamAbort.signal.reason || new DOMException("Aborted", "AbortError"));
+          return;
+        }
         if (!activeReader) {
-          if (partIndex >= pendingResponses.length) {
+          if (partIndex >= partUrls.length) {
             controller.close();
             return;
           }
-          const resp = await pendingResponses[partIndex++];
+          const curIdx = partIndex++;
+          if (curIdx + 1 < partUrls.length) getPartPromise(curIdx + 1);
+          const resp = await getPartPromise(curIdx);
+          if (!resp || resp.__fetchError) {
+            const chunkErr = (resp && resp.__fetchError) || streamAbort.signal.reason || new DOMException("Aborted", "AbortError");
+            if (!streamAbort.signal.aborted) streamAbort.abort(chunkErr);
+            controller.error(chunkErr);
+            return;
+          }
           if (!resp.ok || !resp.body) {
-            controller.error(new Error(\`Failed loading WASM chunk (\${resp.status}): \${resp.url}\`));
+            const chunkErr = new Error(\`Failed loading WASM chunk (\${resp.status}): \${resp.url}\`);
+            if (!streamAbort.signal.aborted) streamAbort.abort(chunkErr);
+            controller.error(chunkErr);
             return;
           }
           activeReader = resp.body.getReader();
         }
-        const { done, value } = await activeReader.read();
-        if (done) {
-          activeReader = null;
-          continue;
+        try {
+          const { done, value } = await activeReader.read();
+          if (done) {
+            activeReader = null;
+            continue;
+          }
+          controller.enqueue(value);
+          return;
+        } catch (readErr) {
+          if (!streamAbort.signal.aborted) streamAbort.abort(readErr);
+          controller.error(readErr);
+          return;
         }
-        controller.enqueue(value);
-        return;
       }
     },
     cancel(reason) {
+      streamAbort.abort(reason);
       if (activeReader) {
         activeReader.cancel(reason).catch(() => {});
+        activeReader = null;
       }
     },
   });
@@ -303,7 +402,7 @@ function buildChunkedResponse(meta, init) {
 globalThis.fetch = function chunkedWasmFetch(input, init) {
   const meta = resolveChunkEntry(input);
   if (meta) {
-    return Promise.resolve(buildChunkedResponse(meta, init));
+    return buildChunkedResponse(meta, input, init);
   }
   return ORIG_FETCH(input, init);
 };
@@ -318,7 +417,7 @@ function patchHtmlForChunks(htmlPath, chunkMap) {
   // or fail SRI once the large .wasm is replaced by <=20 MiB chunks.
   for (const relPath of splitFiles) {
     const escaped = relPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const linkRe = new RegExp(`<link\\b[^>]*href=["'](?:\\.\\/)?${escaped}["'][^>]*>`, 'gi');
+    const linkRe = new RegExp(`<link\\b[^>]*href=["'](?:\\.\\/)?${escaped}(?:\\?[^"']*)?["'][^>]*>`, 'gi');
     html = html.replace(linkRe, '');
   }
 
@@ -344,7 +443,9 @@ function patchWorkersAndServiceWorker(appDir, chunkMap) {
       let src = fs.readFileSync(filePath, 'utf8');
       const referencesSplit = splitEntries.some(([wasmRel]) => src.includes(path.basename(wasmRel)));
       if (referencesSplit && !src.includes('wasm-chunk-fetch.js')) {
-        src = `import "./wasm-chunk-fetch.js";\n${src}`;
+        let relFetch = path.relative(path.dirname(filePath), path.join(appDir, 'wasm-chunk-fetch.js')).replace(/\\/g, '/');
+        if (!relFetch.startsWith('.')) relFetch = `./${relFetch}`;
+        src = `import "${relFetch}";\n${src}`;
         fs.writeFileSync(filePath, src, 'utf8');
       }
     }
@@ -352,13 +453,12 @@ function patchWorkersAndServiceWorker(appDir, chunkMap) {
     if (path.basename(filePath) === 'sw.js') {
       let sw = fs.readFileSync(filePath, 'utf8');
       let updated = false;
-      for (const [wasmRel, meta] of splitEntries) {
+      for (const [wasmRel] of splitEntries) {
         const targetRef = `./${wasmRel}`;
         if (sw.includes(targetRef)) {
-          const replacementList = ['./wasm-chunk-fetch.js', ...meta.parts.map((p) => `./${p}`)]
-            .map((item) => `"${item}"`)
-            .join(', ');
-          sw = sw.replace(`"${targetRef}"`, replacementList);
+          // Only precache the lightweight fetch shim in FILES so install ({ cache: "reload" })
+          // never double-downloads 80+ MiB of .wasm.part-* chunks concurrently with initial page load.
+          sw = sw.replace(`"${targetRef}"`, '"./wasm-chunk-fetch.js"');
           updated = true;
         }
       }
@@ -427,6 +527,19 @@ function fixUpstreamPackageLayout(appDir, slug) {
       fs.writeFileSync(configPath, '{"startup":"last"}\n', 'utf8');
     }
   }
+
+  if (slug === 'photocraft') {
+    const fontsDir = path.join(appDir, 'fonts');
+    const manifestPath = path.join(fontsDir, 'manifest.txt');
+    if (!fs.existsSync(manifestPath)) {
+      fs.mkdirSync(fontsDir, { recursive: true });
+      fs.writeFileSync(
+        manifestPath,
+        '# family | style | file | scripts | licence | licence file | sha256 | source\n',
+        'utf8'
+      );
+    }
+  }
 }
 
 function installCloudBridge(appDir) {
@@ -475,15 +588,23 @@ function installCloudBridge(appDir) {
 
   const swPath = path.join(appDir, 'sw.js');
   if (fs.existsSync(swPath)) {
+    const chunkShimPath = path.join(appDir, 'wasm-chunk-fetch.js');
+    const hashInput = fs.existsSync(chunkShimPath)
+      ? Buffer.concat([fs.readFileSync(bridgeSrc), fs.readFileSync(chunkShimPath)])
+      : fs.readFileSync(bridgeSrc);
     const bridgeHash = crypto
       .createHash('sha256')
-      .update(fs.readFileSync(bridgeSrc))
+      .update(hashInput)
       .digest('hex')
       .slice(0, 8);
     let sw = fs.readFileSync(swPath, 'utf8');
     if (!sw.includes('./wasm-cloud-bridge.js')) {
       sw = sw.replace(/(const FILES\s*=\s*\[)/, '$1"./wasm-cloud-bridge.js", ');
     }
+    sw = sw.replace(
+      /ignoreSearch:\s*req\.mode\s*===\s*["']navigate["']/,
+      'ignoreSearch: req.mode === "navigate" || url.searchParams.has("craftNs")'
+    );
     sw = sw.replace(/(const VERSION\s*=\s*")([^"]+)(")/, `$1$2-bridge-${bridgeHash}$3`);
     fs.writeFileSync(swPath, sw, 'utf8');
   }

@@ -1,20 +1,38 @@
-/* Creative Cloud account bar, storage modals, and destination chooser */
+/* Creative Cloud account bar, storage modals, and destination chooser (iOS/iPadOS 26/27 Liquid Glass) */
 :root {
-  --cloud-bg: #1f1f1f;
-  --cloud-surface: #232323;
-  --cloud-inset: #161616;
-  --cloud-border: rgba(255, 255, 255, 0.16);
-  --cloud-border-strong: rgba(255, 255, 255, 0.34);
-  --cloud-accent: #ececec;
-  --cloud-accent-ink: #1f1f1f;
+  --cloud-bg: #000000;
+  --cloud-surface: rgba(28, 28, 30, 0.84);
+  --cloud-inset: rgba(120, 120, 128, 0.22);
+  --cloud-border: rgba(255, 255, 255, 0.14);
+  --cloud-border-strong: rgba(255, 255, 255, 0.26);
+  --cloud-accent: #0091ff;
+  --cloud-accent-ink: #ffffff;
   --cloud-text: #ffffff;
-  --cloud-muted: #b8b8b8;
-  --cloud-danger-bg: #3b1518;
-  --cloud-danger-ink: #ff9e9e;
-  --cloud-ok-bg: #142c1d;
-  --cloud-ok-ink: #8ee6a8;
-  --cloud-warn-bg: #2e220b;
-  --cloud-warn-ink: #f5c469;
+  --cloud-muted: rgba(235, 235, 245, 0.68);
+  --cloud-danger-bg: rgba(255, 56, 60, 0.18);
+  --cloud-danger-ink: #ff6961;
+  --cloud-ok-bg: rgba(48, 209, 88, 0.18);
+  --cloud-ok-ink: #6ee787;
+  --cloud-warn-bg: rgba(255, 159, 10, 0.18);
+  --cloud-warn-ink: #ffd06b;
+}
+
+[data-theme="light"] {
+  --cloud-bg: #ffffff;
+  --cloud-surface: rgba(255, 255, 255, 0.86);
+  --cloud-inset: rgba(120, 120, 128, 0.14);
+  --cloud-border: rgba(0, 0, 0, 0.1);
+  --cloud-border-strong: rgba(0, 0, 0, 0.18);
+  --cloud-accent: #0088ff;
+  --cloud-accent-ink: #ffffff;
+  --cloud-text: #1a1a1a;
+  --cloud-muted: #5c5c63;
+  --cloud-danger-bg: rgba(255, 56, 60, 0.12);
+  --cloud-danger-ink: #d70015;
+  --cloud-ok-bg: rgba(40, 205, 65, 0.14);
+  --cloud-ok-ink: #177b2f;
+  --cloud-warn-bg: rgba(255, 149, 0, 0.14);
+  --cloud-warn-ink: #9c5700;
 }
 
 .craft-cloud-bar {
@@ -23,11 +41,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
-  margin-bottom: 18px;
-  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  border-radius: 24px;
   border: 1px solid var(--cloud-border);
   background-color: var(--cloud-surface);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   color: var(--cloud-text);
 }
 
@@ -46,6 +67,10 @@
   min-width: 0;
 }
 
+.craft-cloud-bar__meta strong {
+  overflow-wrap: anywhere;
+}
+
 .craft-cloud-bar__sub {
   margin: 0;
   font-size: 13px;
@@ -58,6 +83,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -66,12 +92,19 @@
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  max-width: 100%;
+  min-width: 0;
+  max-width: min(100%, 280px);
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.craft-cloud-pill > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -140,29 +173,48 @@
   gap: 6px;
   min-height: 44px;
   min-width: 44px;
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: 8px 16px;
+  border-radius: 100px;
   border: 1px solid var(--cloud-border);
-  background-color: var(--cloud-surface);
+  background-color: var(--cloud-inset);
   color: var(--cloud-text);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
 .craft-cloud-btn:hover:not(:disabled) {
-  background-color: #2f2f2f;
+  background-color: rgba(120, 120, 128, 0.34);
   border-color: var(--cloud-border-strong);
-  color: #ffffff;
+  color: var(--cloud-text);
+}
+
+.craft-cloud-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .craft-cloud-btn:focus-visible,
 .craft-cloud-input:focus-visible,
-.craft-cloud-tab:focus-visible {
+.craft-cloud-tab:focus-visible,
+.craft-cloud-modal input[type="checkbox"]:focus-visible,
+.craft-cloud-backdrop input[type="checkbox"]:focus-visible,
+.craft-cloud-backdrop input[type="radio"]:focus-visible {
   outline: 2px solid var(--cloud-accent);
   outline-offset: 2px;
+}
+
+.craft-cloud-file-row__name label {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.craft-cloud-file-row__name label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .craft-cloud-btn:disabled {
@@ -174,24 +226,24 @@
   background-color: var(--cloud-accent);
   border-color: var(--cloud-accent);
   color: var(--cloud-accent-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .craft-cloud-btn--primary:hover:not(:disabled) {
-  background-color: #ffffff;
-  border-color: #ffffff;
-  color: #1f1f1f;
+  background-color: #1a9cff;
+  border-color: #1a9cff;
+  color: #ffffff;
 }
 
 .craft-cloud-btn--danger {
   background-color: var(--cloud-danger-bg);
-  border-color: rgba(255, 158, 158, 0.4);
+  border-color: rgba(255, 105, 97, 0.35);
   color: var(--cloud-danger-ink);
 }
 
 .craft-cloud-btn--danger:hover:not(:disabled) {
-  background-color: #4d1b20;
-  border-color: var(--cloud-danger-ink);
+  background-color: #ff383c;
+  border-color: #ff383c;
   color: #ffffff;
 }
 
@@ -203,7 +255,9 @@
   align-items: center;
   justify-content: center;
   padding: 14px;
-  background-color: rgba(12, 12, 12, 0.8);
+  background-color: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .craft-cloud-backdrop[hidden] {
@@ -216,11 +270,13 @@
   max-height: 90dvh;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  border: 1px solid var(--cloud-border-strong);
+  border-radius: 34px;
+  border: 0;
   background-color: var(--cloud-surface);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
   color: var(--cloud-text);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--ios-sheet-shadow, 0 18px 44px rgba(0, 0, 0, 0.55));
   overflow: hidden;
 }
 
@@ -233,7 +289,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 18px 22px;
   border-bottom: 1px solid var(--cloud-border);
 }
 
@@ -241,11 +297,12 @@
   margin: 0;
   font-size: 18px;
   font-weight: 700;
-  color: #ffffff;
+  letter-spacing: -0.35px;
+  color: var(--cloud-text);
 }
 
 .craft-cloud-dialog__body {
-  padding: 18px 20px;
+  padding: 18px 22px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -258,23 +315,26 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 14px 20px;
+  padding: 14px 22px;
   border-top: 1px solid var(--cloud-border);
-  background-color: var(--cloud-inset);
+  background-color: transparent;
 }
 
 .craft-cloud-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 100px;
+  background-color: var(--cloud-inset);
 }
 
 .craft-cloud-tab {
-  min-height: 44px;
+  min-height: 40px;
   padding: 8px 16px;
-  border-radius: 8px;
-  border: 1px solid var(--cloud-border);
-  background-color: var(--cloud-inset);
+  border-radius: 100px;
+  border: 0;
+  background-color: transparent;
   color: var(--cloud-muted);
   font-size: 14px;
   font-weight: 500;
@@ -283,9 +343,8 @@
 
 .craft-cloud-tab[aria-selected="true"] {
   background-color: var(--cloud-accent);
-  border-color: var(--cloud-accent);
   color: var(--cloud-accent-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .craft-cloud-field {
@@ -297,18 +356,18 @@
 .craft-cloud-label {
   font-size: 13.5px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--cloud-text);
 }
 
 .craft-cloud-input {
   width: 100%;
   min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
   border: 1px solid var(--cloud-border);
   background-color: var(--cloud-inset);
-  color: #ffffff;
-  font-size: 14.5px;
+  color: var(--cloud-text);
+  font-size: 15px;
 }
 
 .craft-cloud-alert {
@@ -424,8 +483,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
   border: 1px solid var(--cloud-border);
   background-color: var(--cloud-inset);
 }
@@ -441,7 +500,7 @@
 .craft-cloud-file-row__name {
   font-size: 14px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--cloud-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -477,6 +536,10 @@
 @media (max-width: 768px) {
   .craft-cloud-bar {
     padding: 12px;
+  }
+
+  .craft-cloud-pill {
+    max-width: 100%;
   }
 
   .craft-cloud-dialog {

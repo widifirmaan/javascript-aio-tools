@@ -101,7 +101,7 @@
                 <div class="p-3 rounded border border-secondary border-opacity-25 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2 tool-panel">
                   <div class="d-flex align-items-center gap-2">
                     <button type="button" class="btn btn-primary px-3" id="btnPlayPause">
-                      <i class="bi bi-play-fill fs-5" id="playIcon"></i> Play
+                      <i class="bi bi-play-fill fs-5" id="playIcon"></i> <span id="playLabel">Play</span>
                     </button>
                     <button type="button" class="btn btn-outline-secondary btn-icon" id="btnStop" title="Stop Playback" aria-label="Stop Playback">
                       <i class="bi bi-stop-fill"></i>
@@ -237,11 +237,23 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import {
+      formatAudioTime as formatTime,
+      parseAudioTime as parseTime,
+      encodePcmWavBuffer,
+    } from '../assets/js/core/media-math-core.js';
+
+    function bufferToWave(abuffer, offsetSec, lengthSec, fadeIn, fadeOut) {
+      const wavBuffer = encodePcmWavBuffer(abuffer, offsetSec, lengthSec, fadeIn, fadeOut);
+      return new Blob([wavBuffer], { type: 'audio/wav' });
+    }
+
     const dropzone = document.getElementById('dropzone');
     const audioFileInput = document.getElementById('audioFileInput');
     const editorArea = document.getElementById('editorArea');
@@ -255,6 +267,7 @@
     const inputEndTime = document.getElementById('inputEndTime');
     const btnPlayPause = document.getElementById('btnPlayPause');
     const playIcon = document.getElementById('playIcon');
+    const playLabel = document.getElementById('playLabel');
     const btnStop = document.getElementById('btnStop');
     const chkLoop = document.getElementById('chkLoop');
     const chkFadeIn = document.getElementById('chkFadeIn');
@@ -267,6 +280,7 @@
     let audioSource = null;
     let isPlaying = false;
     let playbackStartTime = 0;
+    let playbackStartOffset = 0;
     let playheadOffset = 0;
     let animFrame = null;
 
@@ -277,24 +291,6 @@
 
     let draggingMarker = null; // 'start' | 'end' | 'playhead'
 
-    function formatTime(seconds) {
-      if (isNaN(seconds) || seconds < 0) seconds = 0;
-      const m = Math.floor(seconds / 60);
-      const s = Math.floor(seconds % 60);
-      const ms = Math.floor((seconds % 1) * 100);
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
-    }
-
-    function parseTime(str) {
-      const parts = str.trim().split(':');
-      if (parts.length === 2) {
-        const m = parseFloat(parts[0]) || 0;
-        const s = parseFloat(parts[1]) || 0;
-        return m * 60 + s;
-      }
-      return parseFloat(str) || 0;
-    }
-
     window.resetAudioEditor = function() {
       stopPlayback();
       decodedBuffer = null;
@@ -303,26 +299,12 @@
       editorArea.classList.add('d-none');
     };
 
-    ['dragenter', 'dragover'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dragover');
-      });
-    });
-    dropzone.addEventListener('drop', (e) => {
-      const files = e.dataTransfer.files;
-      if (files.length > 0 && files[0].type.startsWith('audio/')) {
-        loadAudioFile(files[0]);
-      } else {
-        alert('Please choose a valid audio file.');
-      }
-    });
+    window.wireFileDropzone(
+      dropzone,
+      window.isAudioDropFile,
+      (files) => loadAudioFile(files[0]),
+      'Please choose a valid audio file.'
+    );
 
     audioFileInput.addEventListener('change', (e) => {
       if (e.target.files.length > 0) {
@@ -342,6 +324,7 @@
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       }
 
+      audioFileInput.value = '';
       try {
         decodedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
         totalDuration = decodedBuffer.duration;
@@ -392,7 +375,9 @@
         let min = 1.0;
         let max = -1.0;
         for (let j = 0; j < step; j++) {
-          const datum = data[(i * step) + j];
+          const idx = (i * step) + j;
+          if (idx >= data.length) break;
+          const datum = data[idx];
           if (datum < min) min = datum;
           if (datum > max) max = datum;
         }
@@ -407,11 +392,15 @@
 
       // Selected wave peaks highlight
       ctx.fillStyle = '#38bdf8';
-      for (let i = Math.floor(startX); i <= Math.ceil(endX); i++) {
+      const minX = Math.max(0, Math.floor(startX));
+      const maxX = Math.min(w - 1, Math.ceil(endX));
+      for (let i = minX; i <= maxX; i++) {
         let min = 1.0;
         let max = -1.0;
         for (let j = 0; j < step; j++) {
-          const datum = data[(i * step) + j];
+          const idx = (i * step) + j;
+          if (idx >= data.length) break;
+          const datum = data[idx];
           if (datum < min) min = datum;
           if (datum > max) max = datum;
         }
@@ -441,12 +430,11 @@
       ctx.fillRect(endX - 5, h - 14, 10, 14);
 
       // Current Playhead (White)
-      let currentPos = startTime;
+      let currentPos = playheadOffset;
       if (isPlaying) {
-        currentPos = startTime + (audioCtx.currentTime - playbackStartTime);
+        currentPos = playbackStartOffset + (audioCtx.currentTime - playbackStartTime);
         if (currentPos > endTime) currentPos = endTime;
-      } else {
-        currentPos = playheadOffset;
+        playheadOffset = currentPos;
       }
 
       const playheadX = (currentPos / totalDuration) * w;
@@ -492,11 +480,12 @@
       const x = Math.max(0, Math.min(waveformCanvas.width, ((e.clientX - rect.left) / rect.width) * waveformCanvas.width));
       const t = (x / waveformCanvas.width) * totalDuration;
 
+      const minClip = Math.min(0.1, totalDuration / 2);
       if (draggingMarker === 'start') {
-        startTime = Math.min(t, endTime - 0.1);
+        startTime = Math.min(t, endTime - minClip);
         inputStartTime.value = formatTime(startTime);
       } else if (draggingMarker === 'end') {
-        endTime = Math.max(t, startTime + 0.1);
+        endTime = Math.max(t, startTime + minClip);
         inputEndTime.value = formatTime(endTime);
       }
 
@@ -511,6 +500,14 @@
     function startPlayback(offsetSeconds) {
       if (!decodedBuffer) return;
       if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (audioSource) {
+        try { audioSource.onended = null; audioSource.stop(); } catch (e) {}
+        audioSource = null;
+      }
+      if (animFrame) {
+        cancelAnimationFrame(animFrame);
+        animFrame = null;
+      }
 
       const startOffset = offsetSeconds !== undefined ? offsetSeconds : startTime;
       const dur = Math.max(0, endTime - startOffset);
@@ -519,17 +516,20 @@
       audioSource.buffer = decodedBuffer;
       audioSource.connect(audioCtx.destination);
 
+      playbackStartOffset = startOffset;
+      playheadOffset = startOffset;
       audioSource.start(0, startOffset, dur);
       playbackStartTime = audioCtx.currentTime;
       isPlaying = true;
       playIcon.className = 'bi bi-pause-fill fs-5';
+      if (playLabel) playLabel.textContent = 'Pause';
 
       audioSource.onended = () => {
         if (isPlaying) {
           if (chkLoop.checked) {
             startPlayback(startTime);
           } else {
-            stopPlayback();
+            stopPlayback(true);
           }
         }
       };
@@ -537,18 +537,28 @@
       trackPlayhead();
     }
 
-    function stopPlayback() {
+    function stopPlayback(rewindToStart = false) {
+      if (rewindToStart) {
+        playheadOffset = startTime;
+      } else if (isPlaying && audioCtx) {
+        playheadOffset = Math.max(startTime, Math.min(endTime, playbackStartOffset + (audioCtx.currentTime - playbackStartTime)));
+      }
       if (audioSource) {
-        try { audioSource.stop(); } catch (e) {}
+        try { audioSource.onended = null; audioSource.stop(); } catch (e) {}
         audioSource = null;
       }
       isPlaying = false;
       playIcon.className = 'bi bi-play-fill fs-5';
+      if (playLabel) playLabel.textContent = 'Play';
       if (animFrame) cancelAnimationFrame(animFrame);
       drawWaveform();
     }
 
     function trackPlayhead() {
+      if (animFrame) {
+        cancelAnimationFrame(animFrame);
+        animFrame = null;
+      }
       if (!isPlaying) return;
       drawWaveform();
       animFrame = requestAnimationFrame(trackPlayhead);
@@ -558,14 +568,13 @@
       if (isPlaying) {
         stopPlayback();
       } else {
-        startPlayback(startTime);
+        const resumePos = playheadOffset >= startTime && playheadOffset < endTime ? playheadOffset : startTime;
+        startPlayback(resumePos);
       }
     });
 
     btnStop.addEventListener('click', () => {
-      stopPlayback();
-      playheadOffset = startTime;
-      drawWaveform();
+      stopPlayback(true);
     });
 
     // Nudge buttons
@@ -576,13 +585,15 @@
       drawWaveform();
     });
     document.getElementById('btnStartPlus').addEventListener('click', () => {
-      startTime = Math.min(endTime - 0.1, startTime + 0.5);
+      const minClip = Math.min(0.1, totalDuration / 2);
+      startTime = Math.min(endTime - minClip, startTime + 0.5);
       inputStartTime.value = formatTime(startTime);
       updateDurationDisplay();
       drawWaveform();
     });
     document.getElementById('btnEndMinus').addEventListener('click', () => {
-      endTime = Math.max(startTime + 0.1, endTime - 0.5);
+      const minClip = Math.min(0.1, totalDuration / 2);
+      endTime = Math.max(startTime + minClip, endTime - 0.5);
       inputEndTime.value = formatTime(endTime);
       updateDurationDisplay();
       drawWaveform();
@@ -595,81 +606,25 @@
     });
 
     inputStartTime.addEventListener('change', () => {
-      startTime = Math.max(0, Math.min(parseTime(inputStartTime.value), endTime - 0.1));
+      const minClip = Math.min(0.1, totalDuration / 2);
+      const parsedStart = parseTime(inputStartTime.value);
+      if (parsedStart !== null) {
+        startTime = Math.max(0, Math.min(parsedStart, endTime - minClip));
+      }
       inputStartTime.value = formatTime(startTime);
       updateDurationDisplay();
       drawWaveform();
     });
     inputEndTime.addEventListener('change', () => {
-      endTime = Math.max(startTime + 0.1, Math.min(parseTime(inputEndTime.value), totalDuration));
+      const minClip = Math.min(0.1, totalDuration / 2);
+      const parsedEnd = parseTime(inputEndTime.value);
+      if (parsedEnd !== null) {
+        endTime = Math.max(startTime + minClip, Math.min(parsedEnd, totalDuration));
+      }
       inputEndTime.value = formatTime(endTime);
       updateDurationDisplay();
       drawWaveform();
     });
-
-    // Lossless WAV Encoder in Pure JS
-    function bufferToWave(abuffer, offsetSec, lengthSec, fadeIn, fadeOut) {
-      const sampleRate = abuffer.sampleRate;
-      const numChannels = abuffer.numberOfChannels;
-      const startSample = Math.floor(offsetSec * sampleRate);
-      const totalSamples = Math.floor(lengthSec * sampleRate);
-
-      const byteRate = sampleRate * numChannels * 2;
-      const blockAlign = numChannels * 2;
-      const dataSize = totalSamples * blockAlign;
-      const headerSize = 44;
-      const totalSize = headerSize + dataSize;
-
-      const buffer = new ArrayBuffer(totalSize);
-      const view = new DataView(buffer);
-
-      function writeString(pos, str) {
-        for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
-      }
-
-      writeString(0, 'RIFF');
-      view.setUint32(4, 36 + dataSize, true);
-      writeString(8, 'WAVE');
-      writeString(12, 'fmt ');
-      view.setUint32(16, 16, true); // SubChunk1Size (PCM)
-      view.setUint16(20, 1, true); // AudioFormat (PCM = 1)
-      view.setUint16(22, numChannels, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, byteRate, true);
-      view.setUint16(32, blockAlign, true);
-      view.setUint16(34, 16, true); // BitsPerSample
-      writeString(36, 'data');
-      view.setUint32(40, dataSize, true);
-
-      // Write PCM 16-bit samples
-      const channels = [];
-      for (let c = 0; c < numChannels; c++) {
-        channels.push(abuffer.getChannelData(c));
-      }
-
-      const fadeSampleCount = Math.min(Math.floor(sampleRate * 1.0), Math.floor(totalSamples / 2));
-      let offset = 44;
-
-      for (let i = 0; i < totalSamples; i++) {
-        let gain = 1.0;
-        if (fadeIn && i < fadeSampleCount) {
-          gain *= (i / fadeSampleCount);
-        }
-        if (fadeOut && i > (totalSamples - fadeSampleCount)) {
-          gain *= ((totalSamples - i) / fadeSampleCount);
-        }
-
-        for (let c = 0; c < numChannels; c++) {
-          const sample = (channels[c][startSample + i] || 0) * gain;
-          const clamped = Math.max(-1, Math.min(1, sample));
-          const pcmVal = clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF;
-          view.setInt16(offset, pcmVal, true);
-          offset += 2;
-        }
-      }
-
-      return new Blob([view], { type: 'audio/wav' });
-    }
 
     btnExportWav.addEventListener('click', () => {
       if (!decodedBuffer) return;
@@ -692,6 +647,7 @@
 
     // Synthesize pleasant melodic audio sample
     btnSampleAudio.addEventListener('click', async () => {
+      stopPlayback();
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const sampleRate = audioCtx.sampleRate;
       const duration = 12.0; // 12 seconds

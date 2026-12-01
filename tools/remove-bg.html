@@ -112,9 +112,10 @@
                     <button type="button" class="btn btn-outline-secondary btn-icon" onclick="resetTool()" title="Change Photo" aria-label="Change Photo">
                       <i class="bi bi-arrow-counterclockwise"></i>
                     </button>
-                    <a id="downloadLink" href="#" class="btn btn-primary btn-icon disabled" download="removed_bg.png" aria-disabled="true" title="Download Transparent PNG" aria-label="Download Transparent PNG">
+                    <a id="downloadLink" class="btn btn-primary btn-icon disabled" download="removed_bg.png" aria-disabled="true" title="Download Transparent PNG" aria-label="Download Transparent PNG">
                       <span id="downloadSpinner" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                       <i id="downloadIcon" class="bi bi-download d-none"></i>
+                      <i id="downloadErrorIcon" class="bi bi-exclamation-circle text-danger d-none"></i>
                     </a>
                   </div>
                 </div>
@@ -185,6 +186,7 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
@@ -204,12 +206,21 @@
     const downloadLink = document.getElementById('downloadLink');
     const downloadSpinner = document.getElementById('downloadSpinner');
     const downloadIcon = document.getElementById('downloadIcon');
+    const downloadErrorIcon = document.getElementById('downloadErrorIcon');
 
     let currentResultBlobUrl = null;
     let currentOrigBlobUrl = null;
     let isProcessing = false;
+    let processSeq = 0;
+
+    downloadLink.addEventListener('click', (e) => {
+      if (downloadLink.getAttribute('aria-disabled') === 'true' || !downloadLink.getAttribute('href')) {
+        e.preventDefault();
+      }
+    });
 
     window.resetTool = function() {
+      ++processSeq;
       if (currentResultBlobUrl) URL.revokeObjectURL(currentResultBlobUrl);
       if (currentOrigBlobUrl) URL.revokeObjectURL(currentOrigBlobUrl);
       currentResultBlobUrl = null;
@@ -220,10 +231,21 @@
       previewSection.classList.add('d-none');
       dropzone.classList.remove('d-none');
 
-      resultImage.src = '';
+      origInfo.textContent = '-';
+      resultStatus.textContent = 'Processing...';
+      resultStatus.className = 'text-secondary small fw-semibold';
+      resultLoadingText.textContent = 'Extracting subject...';
+      resultLoading.querySelector('.spinner-border')?.classList.remove('d-none');
+      resultImage.removeAttribute('src');
       resultImage.classList.add('d-none');
       resultLoading.classList.remove('d-none');
-      origImagePreview.src = '';
+      origImagePreview.removeAttribute('src');
+      downloadLink.classList.add('disabled');
+      downloadLink.setAttribute('aria-disabled', 'true');
+      downloadLink.removeAttribute('href');
+      downloadSpinner.classList.remove('d-none');
+      downloadIcon.classList.add('d-none');
+      downloadErrorIcon.classList.add('d-none');
     };
 
     fileInput.addEventListener('change', () => {
@@ -232,31 +254,17 @@
       processImage(file);
     });
 
-    ['dragenter', 'dragover'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach(name => {
-      dropzone.addEventListener(name, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dragover');
-      });
-    });
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropzone.classList.remove('dragover');
-      const files = e.dataTransfer.files;
-      if (files.length > 0 && files[0].type.startsWith('image/')) {
-        fileInput.files = files;
-        processImage(files[0]);
-      }
-    });
+    window.wireFileDropzone(
+      dropzone,
+      window.isImageDropFile,
+      (files) => processImage(files[0]),
+      'Please choose an image file (PNG, JPG, WebP).'
+    );
 
     async function processImage(file) {
       if (isProcessing) return;
       isProcessing = true;
+      const seq = ++processSeq;
 
       // Clean up previous URLs
       if (currentResultBlobUrl) URL.revokeObjectURL(currentResultBlobUrl);
@@ -266,8 +274,19 @@
 
       // Mount original preview immediately
       currentOrigBlobUrl = URL.createObjectURL(file);
+      const sizeKbText = (file.size / 1024).toFixed(1) + ' KB';
+      origImagePreview.onload = () => {
+        if (seq !== processSeq) return;
+        if (origImagePreview.naturalWidth > 0 && origImagePreview.naturalHeight > 0) {
+          origInfo.textContent = `${origImagePreview.naturalWidth}\u00D7${origImagePreview.naturalHeight} \u2022 ${sizeKbText}`;
+        }
+      };
+      origImagePreview.onerror = () => {
+        if (seq !== processSeq) return;
+        origImagePreview.removeAttribute('src');
+      };
       origImagePreview.src = currentOrigBlobUrl;
-      origInfo.textContent = (file.size / 1024).toFixed(1) + ' KB';
+      origInfo.textContent = sizeKbText;
 
       // Switch to preview view immediately
       dropzone.classList.add('d-none');
@@ -275,8 +294,9 @@
 
       // Right preview in loading state
       resultImage.classList.add('d-none');
-      resultImage.src = '';
+      resultImage.removeAttribute('src');
       resultLoading.classList.remove('d-none');
+      resultLoading.querySelector('.spinner-border')?.classList.remove('d-none');
       resultLoadingText.textContent = 'Removing background...';
       resultStatus.innerHTML = '<span class="spinner-border spinner-border-sm me-1 text-primary" role="status"></span>Processing...';
       resultStatus.className = 'text-primary small fw-semibold';
@@ -288,6 +308,7 @@
       downloadLink.removeAttribute('href');
       downloadSpinner.classList.remove('d-none');
       downloadIcon.classList.add('d-none');
+      downloadErrorIcon.classList.add('d-none');
 
       let maxDownloadPct = 0;
       let isComputing = false;
@@ -298,6 +319,7 @@
           publicPath: pubPath,
           model: 'isnet_quint8',
           progress: (key, current, total) => {
+            if (seq !== processSeq) return;
             if (typeof key === 'string' && key.startsWith('compute')) {
               isComputing = true;
               if (key.includes('inference')) {
@@ -318,6 +340,7 @@
           }
         });
 
+        if (seq !== processSeq) return;
         currentResultBlobUrl = URL.createObjectURL(blob);
         resultImage.src = currentResultBlobUrl;
         resultImage.classList.remove('d-none');
@@ -332,17 +355,21 @@
         downloadLink.classList.remove('disabled');
         downloadLink.removeAttribute('aria-disabled');
         downloadSpinner.classList.add('d-none');
+        downloadErrorIcon.classList.add('d-none');
         downloadIcon.classList.remove('d-none');
       } catch (error) {
+        if (seq !== processSeq) return;
         console.error(error);
+        resultLoading.querySelector('.spinner-border')?.classList.add('d-none');
         resultLoadingText.textContent = 'Failed to remove background';
         resultStatus.textContent = 'Error';
         resultStatus.className = 'text-danger small fw-bold';
         downloadSpinner.classList.add('d-none');
-        downloadIcon.classList.remove('d-none');
+        downloadIcon.classList.add('d-none');
+        downloadErrorIcon.classList.remove('d-none');
         alert('Error processing image: ' + error.message);
       } finally {
-        isProcessing = false;
+        if (seq === processSeq) isProcessing = false;
       }
     }
   </script>

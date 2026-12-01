@@ -137,12 +137,115 @@
           .map((entry) => ({ ...entry, name: entry.name.slice(prefix.length) }));
       });
     }
+
+    if (typeof IDBDatabase !== 'undefined' && IDBDatabase.prototype) {
+      const dbNameDesc = Object.getOwnPropertyDescriptor(IDBDatabase.prototype, 'name');
+      if (dbNameDesc && dbNameDesc.get && dbNameDesc.configurable) {
+        try {
+          Object.defineProperty(IDBDatabase.prototype, 'name', {
+            configurable: true,
+            get() {
+              const rawName = dbNameDesc.get.call(this);
+              return typeof rawName === 'string' && rawName.startsWith(prefix)
+                ? rawName.slice(prefix.length)
+                : rawName;
+            },
+          });
+        } catch {}
+      }
+    }
   }
 
-  // Skip DOM file picker hooks if running inside a non-window Worker context.
+  // Skip DOM file picker & storage hooks if running inside a non-window Worker context.
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return;
   }
+
+  // ===== 2b. Per-account localStorage isolation for Craft app settings & MRU =====
+  (function isolateAppLocalStorage() {
+    if (typeof Storage === 'undefined' || !Storage.prototype) return;
+    let hostLocal = null;
+    try {
+      hostLocal = window.localStorage;
+    } catch {
+      return;
+    }
+    if (!hostLocal) return;
+
+    const nsPrefix = INITIAL_NAMESPACE + '::';
+    const isSharedKey = (k) => k === STATE_STORAGE_KEY || k.startsWith('__craft_');
+    const wrapKey = (rawKey) => {
+      const k = String(rawKey);
+      if (isSharedKey(k) || k.startsWith(nsPrefix)) return k;
+      return nsPrefix + k;
+    };
+
+    const origGetItem = Storage.prototype.getItem;
+    const origSetItem = Storage.prototype.setItem;
+    const origRemoveItem = Storage.prototype.removeItem;
+    const origClear = Storage.prototype.clear;
+    const origKey = Storage.prototype.key;
+    const lenDesc = Object.getOwnPropertyDescriptor(Storage.prototype, 'length');
+
+    const getNsKeys = (store) => {
+      const out = [];
+      const total = lenDesc && lenDesc.get ? lenDesc.get.call(store) : 0;
+      for (let i = 0; i < total; i += 1) {
+        const k = origKey.call(store, i);
+        if (k !== null && k.startsWith(nsPrefix)) {
+          out.push(k);
+        }
+      }
+      return out;
+    };
+
+    Storage.prototype.getItem = function isolatedGetItem(key) {
+      if (this === hostLocal) return origGetItem.call(this, wrapKey(key));
+      return origGetItem.call(this, key);
+    };
+    Storage.prototype.setItem = function isolatedSetItem(key, value) {
+      if (this === hostLocal) return origSetItem.call(this, wrapKey(key), value);
+      return origSetItem.call(this, key, value);
+    };
+    Storage.prototype.removeItem = function isolatedRemoveItem(key) {
+      if (this === hostLocal) return origRemoveItem.call(this, wrapKey(key));
+      return origRemoveItem.call(this, key);
+    };
+    Storage.prototype.key = function isolatedKey(index) {
+      if (this !== hostLocal) return origKey.call(this, index);
+      const keys = getNsKeys(this);
+      const hit = keys[Number(index)];
+      return hit !== undefined ? hit.slice(nsPrefix.length) : null;
+    };
+    Storage.prototype.clear = function isolatedClear() {
+      if (this !== hostLocal) return origClear.call(this);
+      for (const k of getNsKeys(this)) {
+        origRemoveItem.call(this, k);
+      }
+    };
+    if (lenDesc && lenDesc.configurable) {
+      try {
+        Object.defineProperty(Storage.prototype, 'length', {
+          configurable: true,
+          get() {
+            if (this !== hostLocal) return lenDesc.get ? lenDesc.get.call(this) : 0;
+            return getNsKeys(this).length;
+          },
+        });
+      } catch {}
+    }
+
+    // Keep standalone tabs (/apps/<slug>/) synced if cloud sign-in/out occurs in another tab.
+    if (!window.parent || window.parent === window) {
+      window.addEventListener('storage', (e) => {
+        if (e.key !== STATE_STORAGE_KEY && e.key !== null) return;
+        const nextNs = getNamespace();
+        if (nextNs !== INITIAL_NAMESPACE) {
+          location.reload();
+        }
+      });
+    }
+  })();
 
   // Propagate active account namespace into same-origin Web Workers so worker OPFS/IDB stay synced with the main thread.
   if (typeof globalThis.Worker === 'function') {
@@ -234,7 +337,7 @@
     }
     const hasDownload = this.hasAttribute('download') || Boolean(this.download);
     const href = String(this.href || '');
-    if (!hasDownload || !href.startsWith('blob:')) {
+    if (!hasDownload || (!href.startsWith('blob:') && !href.startsWith('data:'))) {
       return origAnchorClick.apply(this, arguments);
     }
 
@@ -244,9 +347,11 @@
     }
 
     const suggestedName = String(this.download || 'export.bin').trim() || 'export.bin';
+    let capturedBlob = null;
     resolveBlobFromUrl(href)
-      .then((blob) =>
-        handler({
+      .then((blob) => {
+        capturedBlob = blob;
+        return handler({
           action: 'save',
           appSlug: APP_SLUG,
           filename: suggestedName,
@@ -254,11 +359,15 @@
           sizeBytes: blob.size,
           blob,
           onLocal: (finalName) => triggerLocalBlobDownload(blob, finalName || suggestedName),
-        })
-      )
+        });
+      })
       .catch((err) => {
         console.warn('[CraftCloudBridge] save fallback to local download:', err);
-        origAnchorClick.call(this);
+        if (capturedBlob) {
+          triggerLocalBlobDownload(capturedBlob, suggestedName);
+        } else {
+          origAnchorClick.call(this);
+        }
       });
   };
 
@@ -306,12 +415,15 @@
       },
       async createWritable() {
         let buffer = new Uint8Array(0);
+        let usedLen = 0;
         let cursor = 0;
+        let isClosed = false;
 
         const ensureCapacity = (minSize) => {
           if (minSize <= buffer.length) return;
-          const next = new Uint8Array(minSize);
-          next.set(buffer);
+          const nextCap = Math.max(minSize, buffer.length > 0 ? buffer.length * 2 : 4096);
+          const next = new Uint8Array(nextCap);
+          if (usedLen > 0) next.set(buffer.subarray(0, usedLen));
           buffer = next;
         };
 
@@ -319,10 +431,14 @@
           const end = pos + bytes.length;
           ensureCapacity(end);
           buffer.set(bytes, pos);
+          if (end > usedLen) usedLen = end;
           cursor = end;
         };
 
         const writeImpl = async (chunk) => {
+          if (isClosed) {
+            throw new DOMException('Cannot write to a closed writable stream', 'InvalidStateError');
+          }
           if (chunk === null || chunk === undefined) return;
           if (chunk instanceof Blob) {
             const bytes = new Uint8Array(await chunk.arrayBuffer());
@@ -341,10 +457,13 @@
             }
             if (chunk.type === 'truncate' && Number.isFinite(chunk.size)) {
               const targetSize = Math.max(0, Number(chunk.size));
-              if (targetSize < buffer.length) {
-                buffer = buffer.slice(0, targetSize);
-              } else if (targetSize > buffer.length) {
+              if (targetSize < usedLen) {
+                buffer.fill(0, targetSize, usedLen);
+                usedLen = targetSize;
+              } else if (targetSize > usedLen) {
                 ensureCapacity(targetSize);
+                buffer.fill(0, usedLen, targetSize);
+                usedLen = targetSize;
               }
               if (cursor > targetSize) cursor = targetSize;
               return;
@@ -369,11 +488,14 @@
             await writeImpl({ type: 'truncate', size });
           },
           async abort() {
+            isClosed = true;
             buffer = new Uint8Array(0);
+            usedLen = 0;
           },
           async close() {
-            const outBlob = new Blob([buffer], { type: mimeType || 'application/octet-stream' });
-            lastBlob = outBlob;
+            if (isClosed) return;
+            isClosed = true;
+            const outBlob = new Blob([buffer.subarray(0, usedLen)], { type: mimeType || 'application/octet-stream' });
             const handler = getHostBridgeHandler();
             if (isAuthenticated() && handler) {
               const result = await handler({
@@ -388,10 +510,16 @@
                   triggerLocalBlobDownload(outBlob, currentName);
                 },
               });
-              if (result && result.filename) {
+              if (!result || result.cancelled || result.source === 'cancelled') {
+                throw new DOMException('User cancelled save dialog', 'AbortError');
+              }
+              lastBlob = outBlob;
+              if (result.filename) {
                 currentName = result.filename;
               }
             } else {
+              // Guests route showSaveFilePicker to direct browser download for consistent zero-server flow across browsers.
+              lastBlob = outBlob;
               triggerLocalBlobDownload(outBlob, currentName);
             }
           },
@@ -461,7 +589,7 @@
   }
 
   HTMLInputElement.prototype.click = function bridgedInputClick() {
-    if (this.__craftBypass || this.type !== 'file') {
+    if (this.__craftBypass || this.type !== 'file' || this.webkitdirectory) {
       return origInputClick.apply(this, arguments);
     }
 
@@ -478,6 +606,17 @@
       multiple: Boolean(inputEl.multiple),
       onChooseLocal: () => {
         inputEl.__craftBypass = true;
+        const refocusCanvas = () => {
+          setTimeout(() => {
+            try {
+              window.focus();
+              const cv = document.querySelector('canvas');
+              if (cv && typeof cv.focus === 'function') cv.focus();
+            } catch {}
+          }, 20);
+        };
+        inputEl.addEventListener('change', refocusCanvas, { once: true });
+        inputEl.addEventListener('cancel', refocusCanvas, { once: true });
         try {
           origInputClick.call(inputEl);
         } finally {
@@ -504,13 +643,22 @@
           inputEl.dispatchEvent(new Event('cancel', { bubbles: false }));
           return;
         }
+        let definedOverride = false;
         try {
           inputEl.files = dt.files;
         } catch {
+          definedOverride = true;
           Object.defineProperty(inputEl, 'files', { value: dt.files, configurable: true });
         }
         inputEl.dispatchEvent(new Event('input', { bubbles: true }));
         inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+        if (definedOverride) {
+          setTimeout(() => {
+            try {
+              delete inputEl.files;
+            } catch {}
+          }, 1500);
+        }
       })
       .catch((err) => {
         console.warn('[CraftCloudBridge] open chooser error:', err);
@@ -520,14 +668,61 @@
       });
   };
 
+  function buildAcceptFromPickerOptions(options) {
+    if (!options || !Array.isArray(options.types)) return '';
+    const tokens = [];
+    for (const t of options.types) {
+      if (!t || !t.accept || typeof t.accept !== 'object') continue;
+      for (const [mime, exts] of Object.entries(t.accept)) {
+        if (mime) tokens.push(mime);
+        if (Array.isArray(exts)) {
+          for (const ext of exts) {
+            if (ext) tokens.push(String(ext));
+          }
+        } else if (typeof exts === 'string' && exts) {
+          tokens.push(exts);
+        }
+      }
+    }
+    return Array.from(new Set(tokens)).join(',');
+  }
+
+  function openLocalViaInput(options) {
+    const fallbackInput = document.createElement('input');
+    fallbackInput.type = 'file';
+    fallbackInput.style.display = 'none';
+    fallbackInput.multiple = Boolean(options && options.multiple);
+    const acceptStr = buildAcceptFromPickerOptions(options);
+    if (acceptStr) fallbackInput.accept = acceptStr;
+    fallbackInput.__craftBypass = true;
+    const host = document.body || document.documentElement;
+    if (host) host.appendChild(fallbackInput);
+    return new Promise((resFiles, rejFiles) => {
+      const cleanup = () => {
+        try { fallbackInput.remove(); } catch {}
+      };
+      fallbackInput.addEventListener('change', () => {
+        const files = Array.from(fallbackInput.files || []);
+        cleanup();
+        if (files.length === 0) rejFiles(new DOMException('Aborted', 'AbortError'));
+        else resFiles(files.map(createVirtualOpenHandle));
+      });
+      fallbackInput.addEventListener('cancel', () => {
+        cleanup();
+        rejFiles(new DOMException('Aborted', 'AbortError'));
+      });
+      origInputClick.call(fallbackInput);
+    });
+  }
+
   if (origShowOpenFilePicker || isAuthenticated()) {
     window.showOpenFilePicker = async function bridgedShowOpenFilePicker(options) {
       const handler = getHostBridgeHandler();
       if (!isAuthenticated() || !handler) {
-        if (!origShowOpenFilePicker) {
-          throw new DOMException('File picker unavailable', 'NotSupportedError');
+        if (origShowOpenFilePicker) {
+          return await origShowOpenFilePicker(options);
         }
-        return await origShowOpenFilePicker(options);
+        return await openLocalViaInput(options);
       }
 
       return await new Promise((resolve, reject) => {
@@ -535,25 +730,25 @@
         handler({
           action: 'open',
           appSlug: APP_SLUG,
-          accept: '',
+          accept: buildAcceptFromPickerOptions(options),
           multiple: Boolean(options && options.multiple),
           onChooseLocal: () => {
-            if (origShowOpenFilePicker) {
-              localHandlesPromise = origShowOpenFilePicker(options);
-            } else {
-              const fallbackInput = document.createElement('input');
-              fallbackInput.type = 'file';
-              fallbackInput.multiple = Boolean(options && options.multiple);
-              fallbackInput.__craftBypass = true;
-              localHandlesPromise = new Promise((resFiles, rejFiles) => {
-                fallbackInput.addEventListener('change', () => {
-                  const files = Array.from(fallbackInput.files || []);
-                  if (files.length === 0) rejFiles(new DOMException('Aborted', 'AbortError'));
-                  else resFiles(files.map(createVirtualOpenHandle));
+            try {
+              if (origShowOpenFilePicker) {
+                localHandlesPromise = Promise.resolve(origShowOpenFilePicker(options)).catch((asyncErr) => {
+                  if (asyncErr && asyncErr.name === 'SecurityError') {
+                    return openLocalViaInput(options);
+                  }
+                  throw asyncErr;
                 });
-                fallbackInput.addEventListener('cancel', () => rejFiles(new DOMException('Aborted', 'AbortError')));
-                origInputClick.call(fallbackInput);
-              });
+              } else {
+                localHandlesPromise = openLocalViaInput(options);
+              }
+            } catch (syncErr) {
+              localHandlesPromise =
+                syncErr && syncErr.name === 'SecurityError'
+                  ? openLocalViaInput(options)
+                  : Promise.reject(syncErr);
             }
           },
         })
@@ -576,6 +771,40 @@
     };
   }
 
+  // Forward Escape from an embedded Craft iframe when the parent Cloud modal is open
+  // or when CSS-fallback fullscreen is active so iframe focus never traps keyboard exit.
+  if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Escape') return;
+        try {
+          const parentDoc = window.parent.document;
+          const modal = parentDoc && parentDoc.getElementById('craftCloudModalBackdrop');
+          if (modal && !modal.hidden) {
+            const closeBtn = modal.querySelector('[data-modal-close]');
+            if (closeBtn) {
+              e.preventDefault();
+              e.stopPropagation();
+              closeBtn.click();
+            }
+            return;
+          }
+          const shell = parentDoc && parentDoc.getElementById('craftShell');
+          if (shell && shell.classList.contains('craft-workbench-shell--fullscreen')) {
+            const exitFs = parentDoc.getElementById('craftExitFullscreenBtn');
+            if (exitFs) {
+              e.preventDefault();
+              e.stopPropagation();
+              exitFs.click();
+            }
+          }
+        } catch {}
+      },
+      true
+    );
+  }
+
   // ===== 7. App-specific quick actions & standalone host helper =====
   window.__CRAFT_BRIDGE__ = {
     appSlug: APP_SLUG,
@@ -584,13 +813,19 @@
     },
     triggerLocalBlobDownload,
     async quickExport(format = 'jpeg') {
-      if (APP_SLUG === 'lightcraft' && window.lightcraft && typeof window.lightcraft.command === 'function') {
+      if (APP_SLUG === 'lightcraft') {
+        if (!window.lightcraft || typeof window.lightcraft.command !== 'function') {
+          throw new Error('LightCraft is still initializing. Wait a moment and try again.');
+        }
         return await window.lightcraft.command(
           'app.export',
           JSON.stringify({ dir: 'downloads', format })
         );
       }
-      if (APP_SLUG === 'filmcraft' && window.filmcraft && typeof window.filmcraft.execute === 'function') {
+      if (APP_SLUG === 'filmcraft') {
+        if (!window.filmcraft || typeof window.filmcraft.execute !== 'function') {
+          throw new Error('FilmCraft is still initializing. Wait a moment and try again.');
+        }
         return await window.filmcraft.execute('file.exportMedia', { format });
       }
       throw new Error('Quick export not supported for ' + APP_SLUG);

@@ -91,14 +91,14 @@
               <div class="row g-3 mb-4">
                 <div class="col-md-6">
                   <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label class="form-label text-secondary small fw-bold mb-0">Original Text</label>
+                    <label for="textOriginal" class="form-label text-secondary small fw-bold mb-0">Original Text</label>
                     <span class="text-secondary small" id="origStats">0 lines</span>
                   </div>
                   <textarea id="textOriginal" class="form-control diff-textarea" placeholder="Paste original text or code here..."></textarea>
                 </div>
                 <div class="col-md-6">
                   <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label class="form-label text-secondary small fw-bold mb-0">Modified Text</label>
+                    <label for="textModified" class="form-label text-secondary small fw-bold mb-0">Modified Text</label>
                     <span class="text-secondary small" id="modStats">0 lines</span>
                   </div>
                   <textarea id="textModified" class="form-control diff-textarea" placeholder="Paste modified text or code here..."></textarea>
@@ -198,11 +198,14 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
+  <script type="module">
+    import { computeLCSDiff } from '../assets/js/core/media-math-core.js';
+
     const textOriginal = document.getElementById('textOriginal');
     const textModified = document.getElementById('textModified');
     const origStats = document.getElementById('origStats');
@@ -225,51 +228,6 @@
     let currentMode = 'inline'; // 'inline' | 'split'
     let lastDiffResult = null;
 
-    // Myers / LCS Diff Algorithm in Pure JS
-    function computeLCSDiff(origLines, modLines, ignoreWhitespace, ignoreCase) {
-      function normalize(line) {
-        let l = line || '';
-        if (ignoreWhitespace) l = l.trim().replace(/\s+/g, ' ');
-        if (ignoreCase) l = l.toLowerCase();
-        return l;
-      }
-
-      const n = origLines.length;
-      const m = modLines.length;
-
-      // DP Table
-      const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
-      for (let i = 0; i < n; i++) {
-        const normA = normalize(origLines[i]);
-        for (let j = 0; j < m; j++) {
-          if (normA === normalize(modLines[j])) {
-            dp[i + 1][j + 1] = dp[i][j] + 1;
-          } else {
-            dp[i + 1][j + 1] = Math.max(dp[i + 1][j], dp[i][j + 1]);
-          }
-        }
-      }
-
-      // Backtrack
-      const diff = [];
-      let i = n, j = m;
-      while (i > 0 || j > 0) {
-        if (i > 0 && j > 0 && normalize(origLines[i - 1]) === normalize(modLines[j - 1])) {
-          diff.unshift({ type: 'unchanged', origLine: i, modLine: j, text: origLines[i - 1] });
-          i--;
-          j--;
-        } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-          diff.unshift({ type: 'added', modLine: j, text: modLines[j - 1] });
-          j--;
-        } else if (i > 0 && (j === 0 || dp[i][j - 1] < dp[i - 1][j])) {
-          diff.unshift({ type: 'removed', origLine: i, text: origLines[i - 1] });
-          i--;
-        }
-      }
-
-      return diff;
-    }
-
     function renderDiff() {
       const origVal = textOriginal.value;
       const modVal = textModified.value;
@@ -288,12 +246,22 @@
         return;
       }
 
-      const origLines = origVal.split('\n');
-      const modLines = modVal.split('\n');
+      const origLines = origVal === '' ? [] : origVal.split('\n');
+      const modLines = modVal === '' ? [] : modVal.split('\n');
       const ignoreWs = chkIgnoreWhitespace.checked;
       const ignoreCase = chkIgnoreCase.checked;
 
-      const diff = computeLCSDiff(origLines, modLines, ignoreWs, ignoreCase);
+      let diff;
+      try {
+        diff = computeLCSDiff(origLines, modLines, ignoreWs, ignoreCase);
+      } catch (err) {
+        const errDiv = document.createElement('div');
+        errDiv.className = 'p-4 text-center text-danger small';
+        errDiv.textContent = err.message;
+        diffOutput.replaceChildren(errDiv);
+        lastDiffResult = null;
+        return;
+      }
       lastDiffResult = diff;
 
       let addedCount = 0;
@@ -344,20 +312,19 @@
             <div class="diff-side-col px-3 py-2">Modified</div>
           </div>`;
 
-        let origIdx = 0;
-        let modIdx = 0;
-
         diff.forEach(item => {
           if (item.type === 'unchanged') {
             html += `
               <div class="diff-row">
                 <div class="diff-side-col d-flex diff-unchanged">
                   <div class="diff-line-num">${item.origLine}</div>
+                  <div class="diff-sign">&nbsp;</div>
                   <div class="diff-text">${escapeHtml(item.text) || '&nbsp;'}</div>
                 </div>
                 <div class="diff-side-col d-flex diff-unchanged">
                   <div class="diff-line-num">${item.modLine}</div>
-                  <div class="diff-text">${escapeHtml(item.text) || '&nbsp;'}</div>
+                  <div class="diff-sign">&nbsp;</div>
+                  <div class="diff-text">${escapeHtml(item.modText ?? item.text) || '&nbsp;'}</div>
                 </div>
               </div>`;
           } else if (item.type === 'removed') {
@@ -370,6 +337,7 @@
                 </div>
                 <div class="diff-side-col d-flex bg-black bg-opacity-25">
                   <div class="diff-line-num">&nbsp;</div>
+                  <div class="diff-sign">&nbsp;</div>
                   <div class="diff-text">&nbsp;</div>
                 </div>
               </div>`;
@@ -378,6 +346,7 @@
               <div class="diff-row">
                 <div class="diff-side-col d-flex bg-black bg-opacity-25">
                   <div class="diff-line-num">&nbsp;</div>
+                  <div class="diff-sign">&nbsp;</div>
                   <div class="diff-text">&nbsp;</div>
                 </div>
                 <div class="diff-side-col d-flex diff-added">
@@ -401,9 +370,11 @@
     }
 
     textOriginal.addEventListener('input', () => {
+      lastDiffResult = [];
       updateLineCounts();
     });
     textModified.addEventListener('input', () => {
+      lastDiffResult = [];
       updateLineCounts();
     });
 
@@ -465,6 +436,8 @@
         const origText = '<i class="bi bi-clipboard"></i>';
         btnCopyDiff.innerHTML = '<i class="bi bi-check2 text-success"></i>';
         setTimeout(() => { btnCopyDiff.innerHTML = origText; }, 2000);
+      }).catch((e) => {
+        alert('Clipboard copy failed: ' + e.message);
       });
     });
 

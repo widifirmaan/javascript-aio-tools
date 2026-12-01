@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /apps/
 Disallow: /test-assets/
 
 Sitemap: https://tools.widifirmaan.web.id/sitemap.xml

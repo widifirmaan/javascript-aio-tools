@@ -196,42 +196,17 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
 
-  <script>
-    const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
-    const PRESETS_DATA = {
-      chromatic: [],
-      guitar: [
-        { name: 'E2', freq: 82.41 },
-        { name: 'A2', freq: 110.00 },
-        { name: 'D3', freq: 146.83 },
-        { name: 'G3', freq: 196.00 },
-        { name: 'B3', freq: 246.94 },
-        { name: 'E4', freq: 329.63 }
-      ],
-      bass: [
-        { name: 'E1', freq: 41.20 },
-        { name: 'A1', freq: 55.00 },
-        { name: 'D2', freq: 73.42 },
-        { name: 'G2', freq: 98.00 }
-      ],
-      ukulele: [
-        { name: 'G4', freq: 392.00 },
-        { name: 'C4', freq: 261.63 },
-        { name: 'E4', freq: 329.63 },
-        { name: 'A4', freq: 440.00 }
-      ],
-      violin: [
-        { name: 'G3', freq: 196.00 },
-        { name: 'D4', freq: 293.66 },
-        { name: 'A4', freq: 440.00 },
-        { name: 'E5', freq: 659.25 }
-      ]
-    };
+  <script type="module">
+    import {
+      INSTRUMENT_PRESETS as PRESETS_DATA,
+      frequencyToNoteData,
+      autoCorrelate,
+    } from '../assets/js/core/media-math-core.js';
 
     // DOM
     const noteDisplay = document.getElementById('noteDisplay');
@@ -266,7 +241,24 @@
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
 
+    function getSafeA4() {
+      const val = parseFloat(inputA4.value);
+      return Number.isFinite(val) && val >= 415 && val <= 466 ? val : 440;
+    }
+
     // Render Preset String Buttons (calibrated to current A4 reference)
+    function updateStringButtonLabels() {
+      const a4 = getSafeA4();
+      const ratio = a4 / 440;
+      stringButtonsContainer.querySelectorAll('button[data-base-freq]').forEach(btn => {
+        const baseFreq = parseFloat(btn.dataset.baseFreq);
+        const noteName = btn.dataset.noteName || '';
+        const calibratedFreq = parseFloat((baseFreq * ratio).toFixed(2));
+        btn.dataset.calibratedFreq = String(calibratedFreq);
+        btn.innerHTML = `<i class="bi bi-volume-up me-1"></i> ${noteName} (${calibratedFreq} Hz)`;
+      });
+    }
+
     function renderStringButtons() {
       stringButtonsContainer.innerHTML = '';
       const strings = PRESETS_DATA[currentPreset];
@@ -275,7 +267,7 @@
         return;
       }
 
-      const a4 = parseFloat(inputA4.value) || 440;
+      const a4 = getSafeA4();
       const ratio = a4 / 440;
 
       strings.forEach(s => {
@@ -283,17 +275,25 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-sm btn-outline-secondary px-3';
+        btn.dataset.baseFreq = String(s.freq);
+        btn.dataset.noteName = s.name;
+        btn.dataset.calibratedFreq = String(calibratedFreq);
         btn.innerHTML = `<i class="bi bi-volume-up me-1"></i> ${s.name} (${calibratedFreq} Hz)`;
         btn.addEventListener('click', () => {
-          playReferenceTone(calibratedFreq);
-          setTunerPitch(calibratedFreq, s.name);
+          const currentA4 = getSafeA4();
+          const liveFreq = parseFloat((s.freq * (currentA4 / 440)).toFixed(2));
+          playReferenceTone(liveFreq);
+          setTunerPitch(liveFreq, s.name);
         });
         stringButtonsContainer.appendChild(btn);
       });
     }
 
-    inputA4.addEventListener('input', renderStringButtons);
-    inputA4.addEventListener('change', renderStringButtons);
+    inputA4.addEventListener('input', updateStringButtonLabels);
+    inputA4.addEventListener('change', () => {
+      inputA4.value = String(getSafeA4());
+      updateStringButtonLabels();
+    });
 
     document.querySelectorAll('.preset-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -331,27 +331,10 @@
       activeOsc = osc;
     }
 
-    // Mathematical Note Conversion
-    function frequencyToNoteData(freq, a4 = 440) {
-      const noteNum = 12 * (Math.log2(freq / a4)) + 69;
-      const roundedNote = Math.round(noteNum);
-      const noteIndex = (roundedNote % 12 + 12) % 12;
-      const octave = Math.floor(roundedNote / 12) - 1;
-      const targetFreq = a4 * Math.pow(2, (roundedNote - 69) / 12);
-      const cents = Math.round(1200 * Math.log2(freq / targetFreq));
-
-      return {
-        note: NOTE_NAMES[noteIndex],
-        octave: octave,
-        fullName: `${NOTE_NAMES[noteIndex]}${octave}`,
-        targetFreq: parseFloat(targetFreq.toFixed(2)),
-        cents: Math.max(-50, Math.min(50, cents))
-      };
-    }
-
     // Set Tuner UI explicitly
     function setTunerPitch(freq, overrideName) {
-      const a4 = parseFloat(inputA4.value) || 440;
+      if (!Number.isFinite(freq) || freq <= 0) return;
+      const a4 = getSafeA4();
       const data = frequencyToNoteData(freq, a4);
 
       noteDisplay.textContent = overrideName ? overrideName.replace(/\d/, '') : data.note;
@@ -386,75 +369,9 @@
     }
     window.setTunerPitch = setTunerPitch;
 
-    // Autocorrelation Pitch Detection Algorithm (Time Domain)
-    function autoCorrelate(buffer, sampleRate, threshold) {
-      const SIZE = buffer.length;
-      let rms = 0;
-
-      for (let i = 0; i < SIZE; i++) {
-        const val = buffer[i];
-        rms += val * val;
-      }
-      rms = Math.sqrt(rms / SIZE);
-
-      // If signal is too quiet, ignore
-      if (rms < threshold) return -1;
-
-      // Find boundaries where signal crosses
-      let r1 = 0, r2 = SIZE - 1;
-      const thres = 0.2;
-      for (let i = 0; i < SIZE / 2; i++) {
-        if (Math.abs(buffer[i]) < thres) { r1 = i; break; }
-      }
-      for (let i = 1; i < SIZE / 2; i++) {
-        if (Math.abs(buffer[SIZE - i]) < thres) { r2 = SIZE - i; break; }
-      }
-
-      if (r2 <= r1 + 100) return -1;
-
-      const trimBuffer = buffer.slice(r1, r2);
-      const trimLen = trimBuffer.length;
-      // Max lag bounded by lowest detectable frequency (30 Hz)
-      const maxLag = Math.min(trimLen - 2, Math.floor(sampleRate / 30));
-      const minLag = Math.max(1, Math.floor(sampleRate / 2200));
-      const c = new Float32Array(maxLag + 2);
-
-      for (let i = 0; i <= maxLag; i++) {
-        let sum = 0;
-        const limit = trimLen - i;
-        for (let j = 0; j < limit; j++) {
-          sum += trimBuffer[j] * trimBuffer[j + i];
-        }
-        c[i] = sum;
-      }
-
-      let d = minLag;
-      while (d < maxLag && c[d] > c[d + 1]) d++;
-
-      let maxVal = -1, maxPos = -1;
-      for (let i = d; i <= maxLag; i++) {
-        if (c[i] > maxVal) {
-          maxVal = c[i];
-          maxPos = i;
-        }
-      }
-
-      if (maxPos <= 0 || maxPos >= maxLag) return -1;
-
-      let T0 = maxPos;
-      // Parabolic interpolation for sub-bin accuracy
-      const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
-      const a = (x1 + x3 - 2 * x2) / 2;
-      const b = (x3 - x1) / 2;
-      if (a) T0 = T0 - b / (2 * a);
-
-      if (T0 <= 0) return -1;
-      return sampleRate / T0;
-    }
-
     // Audio Loop
-    const buffer = new Float32Array(2048);
-    const freqData = new Uint8Array(1024);
+    const buffer = new Float32Array(4096);
+    const freqData = new Uint8Array(2048);
 
     function audioTick() {
       if (!isListening || !analyserNode) return;
@@ -488,7 +405,7 @@
 
       for (let i = 0; i < barCount; i++) {
         const val = data[i];
-        if (val > maxVal) { maxVal = val; maxIdx = i; }
+        if (i > 0 && val > maxVal) { maxVal = val; maxIdx = i; }
         const barHeight = (val / 255) * h;
 
         const grad = spectrumCtx.createLinearGradient(0, h - barHeight, 0, h);
@@ -500,7 +417,7 @@
       }
 
       if (audioCtx && maxVal > 40) {
-        const peakFreq = Math.round(maxIdx * (audioCtx.sampleRate / 2) / 1024);
+        const peakFreq = Math.round(maxIdx * (audioCtx.sampleRate / 2) / data.length);
         spectrumPeakLabel.textContent = `Peak: ${peakFreq} Hz`;
       }
     }
@@ -511,10 +428,17 @@
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') await audioCtx.resume();
 
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+          video: false,
+        });
         const source = audioCtx.createMediaStreamSource(micStream);
         analyserNode = audioCtx.createAnalyser();
-        analyserNode.fftSize = 2048;
+        analyserNode.fftSize = 4096;
         source.connect(analyserNode);
 
         isListening = true;
@@ -549,6 +473,11 @@
       if (tuneStatusText.className.indexOf('text-danger') === -1) {
         tuneStatusText.textContent = 'Listening paused';
         tuneStatusText.className = 'fw-bold text-secondary';
+      }
+      spectrumPeakLabel.textContent = 'Peak: -- Hz';
+      if (spectrumCtx && spectrumCanvas.width > 0 && spectrumCanvas.height > 0) {
+        spectrumCtx.fillStyle = '#08080c';
+        spectrumCtx.fillRect(0, 0, spectrumCanvas.width, spectrumCanvas.height);
       }
     }
 

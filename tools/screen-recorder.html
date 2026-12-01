@@ -99,6 +99,7 @@
                 </div>
                 <span class="text-secondary small">Click Stop when finished to download.</span>
               </div>
+              <div id="micWarningAlert" class="alert alert-warning py-2 small d-none mb-3" role="alert"></div>
 
               <!-- Video Monitor Box -->
               <div class="recording-preview-box mb-4">
@@ -193,6 +194,7 @@
 
   <div id="preloader"></div>
 
+  <script src="../assets/js/ios-theme.js"></script>
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/vendor/aos/aos.js"></script>
   <script src="../assets/js/services.js"></script>
@@ -204,6 +206,7 @@
     const chkMic = document.getElementById('chkMic');
     const chkAudio = document.getElementById('chkAudio');
     const recActiveBar = document.getElementById('recActiveBar');
+    const micWarningAlert = document.getElementById('micWarningAlert');
     const timerDisplay = document.getElementById('timerDisplay');
     const idleStateNotice = document.getElementById('idleStateNotice');
     const videoMonitor = document.getElementById('videoMonitor');
@@ -226,30 +229,83 @@
       return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     };
 
+    let activeMicStream = null;
+    let activeDisplayStream = null;
+    let mixAudioCtx = null;
+    let abortOnReset = false;
+    let accumulatedElapsedMs = 0;
+    let segmentStartTime = 0;
+
+    function stopAuxAudioTracks() {
+      if (activeDisplayStream) {
+        activeDisplayStream.getTracks().forEach(t => t.stop());
+        activeDisplayStream = null;
+      }
+      if (activeMicStream) {
+        activeMicStream.getTracks().forEach(t => t.stop());
+        activeMicStream = null;
+      }
+      if (mixAudioCtx) {
+        mixAudioCtx.close().catch(() => {});
+        mixAudioCtx = null;
+      }
+    }
+
+    function setIdleNoticeDefault() {
+      idleStateNotice.innerHTML = `
+        <i class="bi bi-display fs-1 d-block mb-2 opacity-50"></i>
+        <h5>Ready to Record</h5>
+        <p class="small mb-0">Click <strong>Start Recording</strong> above and select your screen, window, or tab.</p>
+      `;
+    }
+
     window.resetRecorder = function() {
+      abortOnReset = true;
       if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop();
+        try { mediaRecorder.onstop = null; mediaRecorder.stop(); } catch {}
       }
       if (mediaStream) {
         mediaStream.getTracks().forEach(t => t.stop());
         mediaStream = null;
       }
+      stopAuxAudioTracks();
       clearInterval(timerInterval);
       if (recordedBlobUrl) URL.revokeObjectURL(recordedBlobUrl);
       recordedBlobUrl = null;
+      recordedChunks = [];
+      accumulatedElapsedMs = 0;
+      timerDisplay.textContent = '00:00:00';
+      btnPauseRec.innerHTML = '<i class="bi bi-pause-fill me-1"></i> Pause';
 
       btnStartRec.classList.remove('d-none');
       btnPauseRec.classList.add('d-none');
       btnStopRec.classList.add('d-none');
       recActiveBar.classList.add('d-none');
+      if (micWarningAlert) {
+        micWarningAlert.classList.add('d-none');
+        micWarningAlert.textContent = '';
+      }
       resultBox.classList.add('d-none');
+      setIdleNoticeDefault();
       idleStateNotice.classList.remove('d-none');
       videoMonitor.classList.add('d-none');
-      videoMonitor.src = '';
+      videoMonitor.autoplay = true;
+      videoMonitor.controls = false;
+      videoMonitor.removeAttribute('src');
       videoMonitor.srcObject = null;
     };
 
     btnStartRec.addEventListener('click', async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        alert('Screen recording is not supported in this browser environment.');
+        return;
+      }
+      abortOnReset = false;
+      setIdleNoticeDefault();
+      if (micWarningAlert) {
+        micWarningAlert.classList.add('d-none');
+        micWarningAlert.textContent = '';
+      }
       try {
         const displayStream = await navigator.mediaDevices.getDisplayMedia({
           video: {
@@ -257,20 +313,21 @@
           },
           audio: chkAudio.checked
         });
+        activeDisplayStream = displayStream;
 
         // Combine with microphone stream if requested
         let combinedStream = displayStream;
         if (chkMic.checked) {
           try {
-            const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const audioCtx = new AudioContext();
-            const dest = audioCtx.createMediaStreamDestination();
+            activeMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mixAudioCtx = new AudioContext();
+            const dest = mixAudioCtx.createMediaStreamDestination();
 
             if (displayStream.getAudioTracks().length > 0) {
-              const sysSource = audioCtx.createMediaStreamSource(displayStream);
+              const sysSource = mixAudioCtx.createMediaStreamSource(displayStream);
               sysSource.connect(dest);
             }
-            const micSource = audioCtx.createMediaStreamSource(micStream);
+            const micSource = mixAudioCtx.createMediaStreamSource(activeMicStream);
             micSource.connect(dest);
 
             const combinedTracks = [
@@ -280,6 +337,10 @@
             combinedStream = new MediaStream(combinedTracks);
           } catch (micErr) {
             console.warn('Microphone access denied or unavailable:', micErr);
+            if (micWarningAlert) {
+              micWarningAlert.textContent = 'Microphone permission denied or unavailable — recording screen without mic audio.';
+              micWarningAlert.classList.remove('d-none');
+            }
           }
         }
 
@@ -301,6 +362,7 @@
         };
 
         mediaRecorder.onstop = () => {
+          if (abortOnReset) return;
           finishRecording();
         };
 
@@ -315,6 +377,7 @@
 
         // UI State
         btnStartRec.classList.add('d-none');
+        btnPauseRec.innerHTML = '<i class="bi bi-pause-fill me-1"></i> Pause';
         btnPauseRec.classList.remove('d-none');
         btnStopRec.classList.remove('d-none');
         recActiveBar.classList.remove('d-none');
@@ -323,44 +386,68 @@
 
         // Monitor stream
         videoMonitor.classList.remove('d-none');
+        videoMonitor.autoplay = true;
+        videoMonitor.controls = false;
         videoMonitor.srcObject = combinedStream;
         videoMonitor.muted = true; // Avoid feedback
-        videoMonitor.play();
+        videoMonitor.play().catch(() => {});
 
-        recordStartTime = Date.now();
+        accumulatedElapsedMs = 0;
+        segmentStartTime = Date.now();
+        timerDisplay.textContent = '00:00:00';
         startTimer();
 
       } catch (err) {
+        stopAuxAudioTracks();
         console.warn('Screen recording cancelled or failed:', err);
+        idleStateNotice.classList.remove('d-none');
+        idleStateNotice.innerHTML = `
+          <i class="bi bi-shield-exclamation fs-1 d-block mb-2 text-warning"></i>
+          <h5 class="text-white">Screen Access Denied or Cancelled</h5>
+          <p class="small mb-0">Permission was denied or screen selection cancelled. Allow capture access and click <strong>Start Recording</strong> again.</p>
+        `;
+        if (err && err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
+          alert('Unable to start screen recording: ' + (err.message || err));
+        }
       }
     });
 
     btnPauseRec.addEventListener('click', () => {
       if (!mediaRecorder) return;
       if (mediaRecorder.state === 'recording') {
+        accumulatedElapsedMs += Math.max(0, Date.now() - segmentStartTime);
+        clearInterval(timerInterval);
         mediaRecorder.pause();
         btnPauseRec.innerHTML = '<i class="bi bi-play-fill me-1"></i> Resume';
       } else if (mediaRecorder.state === 'paused') {
+        segmentStartTime = Date.now();
         mediaRecorder.resume();
         btnPauseRec.innerHTML = '<i class="bi bi-pause-fill me-1"></i> Pause';
+        startTimer();
       }
     });
 
     btnStopRec.addEventListener('click', () => {
       if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        if (mediaRecorder.state === 'recording') {
+          accumulatedElapsedMs += Math.max(0, Date.now() - segmentStartTime);
+        }
         mediaRecorder.stop();
       }
     });
 
     function startTimer() {
       clearInterval(timerInterval);
-      timerInterval = setInterval(() => {
-        const elapsed = Math.floor((Date.now() - recordStartTime) / 1000);
+      const renderClock = () => {
+        const currentSeg = mediaRecorder && mediaRecorder.state === 'recording' ? Math.max(0, Date.now() - segmentStartTime) : 0;
+        const elapsed = Math.floor((accumulatedElapsedMs + currentSeg) / 1000);
         const h = Math.floor(elapsed / 3600);
         const m = Math.floor((elapsed % 3600) / 60);
         const s = elapsed % 60;
         timerDisplay.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-      }, 1000);
+      };
+      renderClock();
+      timerInterval = setInterval(renderClock, 250);
     }
 
     function finishRecording() {
@@ -368,6 +455,7 @@
       if (mediaStream) {
         mediaStream.getTracks().forEach(t => t.stop());
       }
+      stopAuxAudioTracks();
 
       btnStartRec.classList.remove('d-none');
       btnPauseRec.classList.add('d-none');
@@ -379,6 +467,8 @@
       recordedBlobUrl = URL.createObjectURL(blob);
 
       // Playback review
+      videoMonitor.autoplay = false;
+      videoMonitor.pause();
       videoMonitor.srcObject = null;
       videoMonitor.src = recordedBlobUrl;
       videoMonitor.muted = false;

@@ -112,16 +112,18 @@
    * Init typed.js
    */
   const selectTyped = document.querySelector('.typed');
-  if (selectTyped) {
-    let typed_strings = selectTyped.getAttribute('data-typed-items');
-    typed_strings = typed_strings.split(',');
-    new Typed('.typed', {
-      strings: typed_strings,
-      loop: true,
-      typeSpeed: 100,
-      backSpeed: 50,
-      backDelay: 2000
-    });
+  if (selectTyped && typeof Typed !== 'undefined') {
+    const rawItems = selectTyped.getAttribute('data-typed-items') || '';
+    const typed_strings = rawItems.split(',').filter(Boolean);
+    if (typed_strings.length > 0) {
+      new Typed('.typed', {
+        strings: typed_strings,
+        loop: true,
+        typeSpeed: 100,
+        backSpeed: 50,
+        backDelay: 2000
+      });
+    }
   }
 
   /**
@@ -217,18 +219,25 @@
   /**
    * Correct scrolling position upon page load for URLs containing hash links.
    */
+  function safeHashTarget(hash) {
+    if (!hash || hash.length < 2) return null;
+    try {
+      return document.querySelector(hash);
+    } catch {
+      return null;
+    }
+  }
+
   window.addEventListener('load', function(e) {
-    if (window.location.hash) {
-      if (document.querySelector(window.location.hash)) {
-        setTimeout(() => {
-          let section = document.querySelector(window.location.hash);
-          let scrollMarginTop = getComputedStyle(section).scrollMarginTop;
-          window.scrollTo({
-            top: section.offsetTop - parseInt(scrollMarginTop),
-            behavior: 'smooth'
-          });
-        }, 100);
-      }
+    const initialTarget = safeHashTarget(window.location.hash);
+    if (initialTarget) {
+      setTimeout(() => {
+        const scrollMarginTop = parseInt(getComputedStyle(initialTarget).scrollMarginTop, 10) || 0;
+        window.scrollTo({
+          top: window.scrollY + initialTarget.getBoundingClientRect().top - scrollMarginTop,
+          behavior: 'smooth'
+        });
+      }, 100);
     }
   });
 
@@ -239,8 +248,7 @@
 
   function navmenuScrollspy() {
     navmenulinks.forEach(navmenulink => {
-      if (!navmenulink.hash) return;
-      let section = document.querySelector(navmenulink.hash);
+      const section = safeHashTarget(navmenulink.hash);
       if (!section) return;
       let position = window.scrollY + 200;
       if (position >= section.offsetTop && position <= (section.offsetTop + section.offsetHeight)) {
@@ -253,5 +261,72 @@
   }
   window.addEventListener('load', navmenuScrollspy);
   document.addEventListener('scroll', navmenuScrollspy);
+
+  /**
+   * Wire standard drag-and-drop file handling and keyboard activation onto a `.tool-dropzone` element.
+   */
+  window.wireFileDropzone = function(dropzoneEl, acceptFn, onFilesFn, rejectMsg) {
+    if (!dropzoneEl) return;
+    if (!dropzoneEl.hasAttribute('role')) dropzoneEl.setAttribute('role', 'button');
+    if (!dropzoneEl.hasAttribute('tabindex')) dropzoneEl.setAttribute('tabindex', '0');
+    dropzoneEl.addEventListener('keydown', (e) => {
+      if (e.target !== dropzoneEl) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const fileInput = dropzoneEl.querySelector('input[type="file"]');
+        if (fileInput) fileInput.click();
+      }
+    });
+    let dragDepth = 0;
+    dropzoneEl.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragDepth++;
+      dropzoneEl.classList.add('dragover');
+    });
+    dropzoneEl.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzoneEl.classList.add('dragover');
+    });
+    dropzoneEl.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dropzoneEl.classList.remove('dragover');
+    });
+    dropzoneEl.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      dropzoneEl.classList.remove('dragover');
+      const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+      if (files.length === 0) return;
+      const accepted = typeof acceptFn === 'function' ? files.filter(acceptFn) : files;
+      if (accepted.length === files.length) {
+        onFilesFn(accepted, e.dataTransfer.files);
+      } else if (accepted.length > 0) {
+        onFilesFn(accepted, e.dataTransfer.files);
+        if (rejectMsg && typeof window.onDropzonePartialReject === 'function') {
+          window.onDropzonePartialReject(files.length - accepted.length, rejectMsg);
+        }
+      } else if (rejectMsg) {
+        alert(rejectMsg);
+      }
+    });
+  };
+
+  window.isImageDropFile = function(file) {
+    if (!file) return false;
+    if (file.type) return file.type.startsWith('image/');
+    return /\.(png|jpe?g|webp|gif|bmp|svg|avif|ico)$/i.test(file.name || '');
+  };
+
+  window.isAudioDropFile = function(file) {
+    if (!file) return false;
+    if (file.type) return file.type.startsWith('audio/');
+    return /\.(wav|mp3|ogg|flac|m4a|aac|webm)$/i.test(file.name || '');
+  };
+
+  window.isPdfDropFile = function(file) {
+    if (!file) return false;
+    return file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  };
 
 })();
