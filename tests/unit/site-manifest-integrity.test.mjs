@@ -89,7 +89,13 @@ describe('Site Manifest & Asset Integrity', () => {
     assert.match(fourOhFourHtml, /href="\/"/);
 
     // Verify all CSS @import and url(...) font/asset references resolve cleanly on disk
-    const cssFiles = [path.join(ROOT, 'assets/css/main.css'), path.join(ROOT, 'assets/css/cloud-modal.css'), path.join(ROOT, 'assets/css/craft-workbench.css'), path.join(ROOT, 'assets/vendor/fonts/fonts.css')];
+    const cssFiles = [
+      path.join(ROOT, 'assets/css/main.css'),
+      path.join(ROOT, 'assets/css/ipados-glass.css'),
+      path.join(ROOT, 'assets/css/cloud-modal.css'),
+      path.join(ROOT, 'assets/css/craft-workbench.css'),
+      path.join(ROOT, 'assets/vendor/fonts/fonts.css'),
+    ];
     for (const cssPath of cssFiles) {
       if (!fs.existsSync(cssPath)) continue;
       const css = fs.readFileSync(cssPath, 'utf8');

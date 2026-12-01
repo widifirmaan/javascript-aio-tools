@@ -25,6 +25,56 @@ interface AuthPayload {
   displayName?: unknown;
 }
 
+const SLUG_RE = /^[a-z0-9-]{2,48}$/;
+
+function sanitizeSpringboardPayload(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const sanitizeSlugArray = (arr: unknown, maxLen: number): string[] | undefined => {
+    if (arr === undefined) return undefined;
+    if (!Array.isArray(arr) || arr.length > maxLen) return undefined;
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of arr) {
+      if (typeof item !== 'string' || !SLUG_RE.test(item) || seen.has(item)) continue;
+      seen.add(item);
+      out.push(item);
+    }
+    return out;
+  };
+
+  const order = sanitizeSlugArray(obj.order, 64);
+  const dock = sanitizeSlugArray(obj.dock, 12);
+  const theme = obj.theme === 'light' || obj.theme === 'dark' ? obj.theme : undefined;
+  const iconStyle =
+    obj.iconStyle === 'dark' || obj.iconStyle === 'light' || obj.iconStyle === 'clear'
+      ? obj.iconStyle
+      : undefined;
+  const wallpaper =
+    obj.wallpaper === 'ocean' || obj.wallpaper === 'pearl' || obj.wallpaper === 'midnight'
+      ? obj.wallpaper
+      : undefined;
+
+  const clean: Record<string, unknown> = {};
+  if (order) clean.order = order;
+  if (dock) clean.dock = dock;
+  if (theme) clean.theme = theme;
+  if (iconStyle) clean.iconStyle = iconStyle;
+  if (wallpaper) clean.wallpaper = wallpaper;
+  return clean;
+}
+
+async function ensureUserPreferencesTable(env: Env): Promise<void> {
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS user_preferences (
+       user_id TEXT PRIMARY KEY,
+       springboard_json TEXT NOT NULL,
+       updated_at INTEGER NOT NULL,
+       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+     )`
+  ).run();
+}
+
 export const onRequest: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   const segments = Array.isArray(params.route)
@@ -183,6 +233,58 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
     const clearCookie = buildSessionCookie(request, '', 0);
     return jsonResponse({ authenticated: false, user: null }, 200, { 'Set-Cookie': clearCookie });
+  }
+
+  if (action === 'preferences' && (method === 'GET' || method === 'PUT')) {
+    const auth = await getAuthenticatedUser(request, env);
+    if (!auth) {
+      return jsonResponse({ error: 'Authentication required' }, 401);
+    }
+
+    await ensureUserPreferencesTable(env);
+
+    if (method === 'GET') {
+      const row = await env.DB.prepare(
+        'SELECT springboard_json, updated_at FROM user_preferences WHERE user_id = ?'
+      )
+        .bind(auth.user.id)
+        .first<{ springboard_json: string; updated_at: number }>();
+
+      let springboard: Record<string, unknown> | null = null;
+      if (row?.springboard_json) {
+        try {
+          springboard = JSON.parse(row.springboard_json) as Record<string, unknown>;
+        } catch {
+          springboard = null;
+        }
+      }
+      return jsonResponse({ springboard, updatedAt: row?.updated_at ?? null });
+    }
+
+    const body = await readJsonObject(request);
+    if (!body) {
+      return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+    }
+
+    const sanitized = sanitizeSpringboardPayload(body.springboard);
+    if (!sanitized) {
+      return jsonResponse({ error: 'Invalid springboard preferences object' }, 400);
+    }
+    const serialized = JSON.stringify(sanitized);
+    if (serialized.length > 16384) {
+      return jsonResponse({ error: 'Preferences payload too large' }, 413);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO user_preferences (user_id, springboard_json, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET springboard_json = excluded.springboard_json, updated_at = excluded.updated_at`
+    )
+      .bind(auth.user.id, serialized, now)
+      .run();
+
+    return jsonResponse({ ok: true, springboard: sanitized, updatedAt: now });
   }
 
   return jsonResponse({ error: 'Not found' }, 404);

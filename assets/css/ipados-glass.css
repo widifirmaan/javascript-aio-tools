@@ -308,6 +308,11 @@ body.service-details-page {
   outline: none;
 }
 
+.ios-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .ios-search-clear {
   display: none;
   align-items: center;
@@ -979,5 +984,1309 @@ body .scroll-top:hover i {
   .ios-glass-pill-btn,
   .services .service-card {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   1-on-1 iPadOS 26/27 (Desktop) & iOS 26/27 (Mobile) SpringBoard Launcher
+   Based on Home Screen (1:3669), Quick Actions (1:1057), & Examples/Window
+   ========================================================================== */
+body.sb-launcher {
+  background-color: #041326;
+  background-image: url("../img/springboard/wallpaper-home.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.sb-launcher[data-wallpaper="pearl"] {
+  background-color: #ebe6df;
+  background-image: url("../img/springboard/wallpaper-light.png");
+}
+
+body.sb-launcher[data-wallpaper="midnight"] {
+  background-color: #0a0b10;
+  background-image: url("../img/springboard/wallpaper-midnight.png");
+}
+
+/* Status Bar (Figma: 24px-28px clean strip, no web buttons) */
+.sb-statusbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 30px;
+  padding: 6px 20px 0;
+  font-family: var(--ios-font);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  z-index: 1020;
+}
+
+body.sb-launcher[data-wallpaper="pearl"] .sb-statusbar {
+  color: rgba(20, 20, 22, 0.92);
+  text-shadow: 0 1px 6px rgba(255, 255, 255, 0.7);
+}
+
+.sb-statusbar__left,
+.sb-statusbar__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sb-done-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 1000px;
+  background: rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.55), 0 4px 14px rgba(0, 0, 0, 0.24);
+  color: #ffffff;
+  font-family: var(--ios-font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body.sb-launcher.sb-editing .sb-done-btn {
+  display: inline-flex;
+}
+
+body.sb-launcher[data-wallpaper="pearl"] .sb-done-btn {
+  background: rgba(0, 0, 0, 0.12);
+  color: #141416;
+}
+
+/* Main Paged SpringBoard Stage */
+.sb-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px 24px 14px;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+body.sb-launcher section.sb-viewport,
+.sb-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  background: transparent !important;
+  padding: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.sb-edge-zone {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: 68px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease, background-color 0.18s ease;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 22px;
+}
+
+.sb-edge-zone--prev {
+  left: 6px;
+}
+
+.sb-edge-zone--next {
+  right: 6px;
+}
+
+body.sb-launcher.sb-dragging-active .sb-edge-zone.is-available {
+  pointer-events: auto;
+  opacity: 0.45;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+body.sb-launcher.sb-dragging-active .sb-edge-zone.is-hot {
+  opacity: 1;
+  background: rgba(0, 145, 255, 0.28);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+}
+
+.sb-touch-ghost {
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(1.12);
+  opacity: 0.92;
+  filter: drop-shadow(0 16px 30px rgba(0, 0, 0, 0.48));
+}
+
+/* 6x4 Desktop iPadOS Multi-Page Horizontal Carousel Grid (#tool-grid holds 35 div cards + Settings button) */
+#tool-grid.sb-grid {
+  --sb-pages: 1;
+  --sb-cols: 6;
+  --sb-page: 0;
+  --sb-drag-x: 0px;
+  display: grid;
+  grid-template-columns: repeat(calc(var(--sb-pages, 1) * var(--sb-cols, 6)), minmax(0, 1fr));
+  grid-auto-rows: min-content;
+  align-content: start;
+  row-gap: clamp(18px, 3.6vh, 38px);
+  column-gap: 0;
+  width: calc(var(--sb-pages, 1) * 100%);
+  max-width: none;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: clamp(8px, 2.2vh, 28px) 0 0;
+  transform: translate3d(calc(-1 * var(--sb-page, 0) * (100% / var(--sb-pages, 1)) + var(--sb-drag-x, 0px)), 0, 0);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+#tool-grid.sb-grid.is-swiping {
+  transition: none !important;
+}
+
+#tool-grid.sb-grid > div,
+#tool-grid.sb-grid > .sb-settings-tile {
+  width: 100%;
+  max-width: none;
+  padding: 0 clamp(4px, 0.8vw, 12px);
+  margin: 0;
+  display: flex;
+  justify-content: center;
+}
+
+#tool-grid.sb-grid > .sb-page-hidden,
+#tool-grid.sb-grid > .d-none {
+  display: none !important;
+}
+
+/* Active or minimized indicator dot below running app icons */
+.sb-running-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  margin-top: 3px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+[data-slug].is-running .sb-running-dot,
+.sb-dock__btn.is-running::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.sb-dock__btn.is-running::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+}
+
+/* Individual App Icon Tile */
+body.sb-launcher .service-card,
+.sb-app-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 112px;
+  padding: 4px 2px !important;
+  margin: 0;
+  border: 0 !important;
+  border-radius: 18px;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+body.sb-launcher .service-card:hover,
+.sb-app-btn:hover {
+  transform: translateY(-2px);
+  background: transparent !important;
+}
+
+body.sb-launcher .service-card:active,
+.sb-app-btn:active {
+  transform: scale(0.91);
+  background: transparent !important;
+}
+
+body.sb-launcher .service-card:focus-visible,
+.sb-app-btn:focus-visible {
+  outline: 2px solid var(--ios-accent);
+  outline-offset: 4px;
+}
+
+body.sb-launcher .service-card .card-action {
+  display: none !important;
+}
+
+/* Squircle Icon Body (Figma 1:3669: 68x68px on iPadOS) */
+body.sb-launcher .service-card .service-icon,
+.sb-app-btn .service-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  min-width: 68px;
+  border-radius: 17px;
+  margin-bottom: 9px;
+  background: linear-gradient(180deg, #2b2c30 0%, #131316 100%);
+  border: 0;
+  box-shadow: inset 0 1px 0.8px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0.8px rgba(255, 255, 255, 0.08),
+    0 10px 24px rgba(0, 0, 0, 0.44);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+body.sb-launcher .service-card:hover .service-icon,
+.sb-app-btn:hover .service-icon {
+  transform: scale(1.06);
+}
+
+/* Light Glass Icon Mode */
+body.sb-launcher[data-icon-style="light"] .service-card .service-icon,
+body.sb-launcher[data-icon-style="light"] .sb-app-btn .service-icon,
+body.sb-launcher[data-icon-style="light"] .sb-dock__btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(235, 238, 244, 0.92) 100%);
+  box-shadow: inset 0 1px 0.8px #ffffff,
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 10px 22px rgba(0, 0, 0, 0.16);
+}
+
+/* iPadOS 26/27 Clear Liquid Glass Icon Mode */
+body.sb-launcher[data-icon-style="clear"] .service-card .service-icon,
+body.sb-launcher[data-icon-style="clear"] .sb-app-btn .service-icon,
+body.sb-launcher[data-icon-style="clear"] .sb-dock__btn {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: inset 1.25px 0 0 -0.75px rgba(255, 255, 255, 0.58),
+    inset -1.25px 0 0 -0.75px rgba(255, 255, 255, 0.58),
+    0 0 0 0.5px rgba(255, 255, 255, 0.38),
+    0 12px 26px rgba(0, 0, 0, 0.28);
+}
+
+body.sb-launcher[data-icon-style="clear"] .service-card .service-icon i,
+body.sb-launcher[data-icon-style="clear"] .sb-app-btn .service-icon i,
+body.sb-launcher[data-icon-style="clear"] .sb-dock__btn i {
+  color: #ffffff !important;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.35));
+}
+
+body.sb-launcher .service-card .service-icon i,
+.sb-app-btn .service-icon i {
+  font-size: 30px;
+  color: #32ade6;
+}
+
+#tool-grid.sb-grid > div[data-category="graphics"] .service-icon i { color: #bf5af2; }
+#tool-grid.sb-grid > div[data-category="media"] .service-icon i { color: #ff375f; }
+#tool-grid.sb-grid > div[data-category="office"] .service-icon i { color: #0a84ff; }
+#tool-grid.sb-grid > div:nth-child(4n+1):not([data-category]) .service-icon i { color: #30d158; }
+#tool-grid.sb-grid > div:nth-child(4n+2):not([data-category]) .service-icon i { color: #64d2ff; }
+#tool-grid.sb-grid > div:nth-child(4n+3):not([data-category]) .service-icon i { color: #ff9f0a; }
+#tool-grid.sb-grid > div:nth-child(4n):not([data-category]) .service-icon i { color: #5e5ce6; }
+
+.sb-settings-tile .service-icon i {
+  color: #8e8e93;
+}
+
+body.sb-launcher .service-card h3,
+.sb-app-btn .sb-app-label {
+  font-family: var(--ios-font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.1px;
+  margin: 0;
+  max-width: 104px;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+body.sb-launcher .service-card h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+body.sb-launcher[data-wallpaper="pearl"] .service-card h3,
+body.sb-launcher[data-wallpaper="pearl"] .sb-app-btn .sb-app-label {
+  color: #141416;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.85);
+}
+
+body.sb-launcher .service-card p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Jiggle / Edit Mode Animations & Badges */
+@keyframes sbJiggle {
+  0% { transform: rotate(-1.5deg) translateY(0px); }
+  100% { transform: rotate(1.5deg) translateY(-1px); }
+}
+
+body.sb-launcher.sb-editing #tool-grid.sb-grid > div:nth-child(odd) .service-icon,
+body.sb-launcher.sb-editing #tool-grid.sb-grid > .sb-settings-tile .service-icon,
+body.sb-launcher.sb-editing .sb-dock__item:nth-child(odd) .sb-dock__btn {
+  animation: sbJiggle 0.24s infinite alternate ease-in-out;
+}
+
+body.sb-launcher.sb-editing #tool-grid.sb-grid > div:nth-child(even) .service-icon,
+body.sb-launcher.sb-editing .sb-dock__item:nth-child(even) .sb-dock__btn {
+  animation: sbJiggle 0.26s infinite alternate-reverse ease-in-out;
+  animation-delay: -0.11s;
+}
+
+body.sb-launcher.sb-editing .service-card,
+body.sb-launcher.sb-editing .sb-app-btn,
+body.sb-launcher.sb-editing .sb-dock__btn {
+  cursor: grab;
+}
+
+.sb-dragging {
+  opacity: 0.42 !important;
+  transform: scale(0.92) !important;
+}
+
+.sb-drop-target .service-icon,
+.sb-dock.sb-drop-target {
+  outline: 2.5px solid var(--ios-accent);
+  outline-offset: 4px;
+}
+
+.sb-dock__item {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.sb-unpin-badge,
+.sb-pin-badge {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  z-index: 6;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(235, 235, 245, 0.88);
+  color: #141416;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.sb-pin-badge {
+  left: auto;
+  right: -6px;
+  background: var(--ios-accent);
+  color: #ffffff;
+}
+
+body.sb-launcher.sb-editing .sb-unpin-badge,
+body.sb-launcher.sb-editing .sb-pin-badge {
+  display: inline-flex;
+}
+
+/* Figma Page Control Dots (7x7px, active white, inactive 0.3 opacity) */
+.sb-page-dots {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0 10px;
+}
+
+.sb-page-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.sb-page-dot.is-active {
+  background: #ffffff;
+  transform: scale(1.18);
+}
+
+body.sb-launcher[data-wallpaper="pearl"] .sb-page-dot {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+body.sb-launcher[data-wallpaper="pearl"] .sb-page-dot.is-active {
+  background: #141416;
+}
+
+/* Floating Liquid Glass Dock (rx: 38px, 64x64px icons, 1px separator, LaunchPad) */
+.sb-dock-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px max(6px, env(safe-area-inset-bottom));
+  z-index: 1025;
+}
+
+.sb-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 20px;
+  border-radius: 38px;
+  background: rgba(16, 18, 24, 0.5);
+  backdrop-filter: blur(36px) saturate(180%);
+  -webkit-backdrop-filter: blur(36px) saturate(180%);
+  box-shadow: inset 1.25px 0 0 -0.75px rgba(255, 255, 255, 0.3),
+    inset -1.25px 0 0 -0.75px rgba(255, 255, 255, 0.3),
+    0 0 0 0.5px rgba(255, 255, 255, 0.22),
+    0 20px 50px rgba(0, 0, 0, 0.48);
+  max-width: 100%;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), outline-color 0.2s ease;
+}
+
+html[data-theme="light"] body.sb-launcher .sb-dock {
+  background: rgba(255, 255, 255, 0.52);
+  box-shadow: inset 1.25px 0 0 -0.75px rgba(255, 255, 255, 0.9),
+    inset -1.25px 0 0 -0.75px rgba(255, 255, 255, 0.9),
+    0 0 0 0.5px rgba(0, 0, 0, 0.1),
+    0 18px 44px rgba(0, 0, 0, 0.16);
+}
+
+.sb-dock__items {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.sb-dock__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #2b2c30 0%, #131316 100%);
+  box-shadow: inset 0 1px 0.8px rgba(255, 255, 255, 0.28),
+    0 8px 18px rgba(0, 0, 0, 0.38);
+  color: #ffffff;
+  font-size: 27px;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
+}
+
+.sb-dock__btn:hover {
+  transform: translateY(-5px) scale(1.08);
+}
+
+.sb-dock__btn:active {
+  transform: scale(0.92);
+}
+
+.sb-dock__sep {
+  width: 1px;
+  height: 54px;
+  background: rgba(255, 255, 255, 0.22);
+  flex-shrink: 0;
+}
+
+html[data-theme="light"] body.sb-launcher .sb-dock__sep {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.sb-launchpad {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  width: 60px;
+  height: 48px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease;
+}
+
+.sb-launchpad:hover {
+  transform: translateY(-4px) scale(1.06);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.sb-launchpad span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.sb-launchpad span:nth-child(1) { background: #30d158; }
+.sb-launchpad span:nth-child(2) { background: #0a84ff; }
+.sb-launchpad span:nth-child(3) { background: #ff9f0a; }
+.sb-launchpad span:nth-child(4) { background: #ff375f; }
+
+/* Quick Actions Blurred Overlay & Context Popover (Figma 1:1057) */
+.sb-quick-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1085;
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+}
+
+.sb-quick-overlay[hidden] {
+  display: none;
+}
+
+.sb-quick-actions {
+  position: fixed;
+  z-index: 1090;
+  width: 244px;
+  padding: 8px;
+  border-radius: 30px;
+  background: rgba(34, 34, 38, 0.84);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  box-shadow: var(--ios-sheet-shadow);
+  color: #ffffff;
+  animation: sbPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="light"] .sb-quick-actions {
+  background: rgba(245, 245, 245, 0.88);
+  color: #1a1a1a;
+}
+
+.sb-quick-actions[hidden] {
+  display: none;
+}
+
+@keyframes sbPopIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.sb-quick-actions__head {
+  padding: 8px 12px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.65;
+  border-bottom: 1px solid var(--ios-divider);
+  margin-bottom: 4px;
+}
+
+.sb-quick-actions__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--ios-font);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sb-quick-actions__item:hover {
+  background: var(--ios-row-selected);
+}
+
+/* App Library / Spotlight Overlay + Settings Split View Window (Examples/Window 6:4733) */
+.sb-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1075;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+
+.sb-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.sb-window {
+  width: 100%;
+  max-width: 920px;
+  height: min(640px, 86dvh);
+  display: flex;
+  border-radius: 34px;
+  overflow: hidden;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+  background: var(--ios-bg-primary);
+  color: var(--ios-label-primary);
+  animation: sbPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sb-window__sidebar {
+  width: 270px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 12px;
+  background: var(--ios-sidebar-bg);
+  border-right: 1px solid var(--ios-sidebar-border);
+  overflow-y: auto;
+}
+
+.sb-window__controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+
+.sb-traffic-lights {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 1000px;
+  background: var(--ios-glass-bg);
+  box-shadow: var(--ios-glass-shadow);
+}
+
+.sb-traffic-dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.sb-traffic-dot--close { background: #ff5f57; }
+.sb-traffic-dot--min { background: #febc2e; }
+.sb-traffic-dot--max { background: #28c840; }
+
+.sb-window__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ios-bg-primary);
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+}
+
+.sb-window__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.sb-window__title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--ios-label-primary);
+}
+
+.sb-settings-panel[hidden] {
+  display: none;
+}
+
+.sb-settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--ios-surface-card);
+  border: 1px solid var(--ios-card-border);
+  margin-bottom: 16px;
+}
+
+.sb-settings-group h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ios-label-primary);
+}
+
+.sb-pill-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sb-choice-pill {
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 1px solid var(--ios-card-border);
+  border-radius: 100px;
+  background: var(--ios-surface-inset);
+  color: var(--ios-label-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sb-choice-pill.is-active {
+  background: var(--ios-accent);
+  border-color: var(--ios-accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sb-dock-manager-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.sb-dock-manager-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--ios-surface-inset);
+  border: 1px solid var(--ios-card-border);
+  font-size: 13.5px;
+  color: var(--ios-label-primary);
+}
+
+/* App Library Spotlight Window */
+.sb-library-window {
+  width: 100%;
+  max-width: 820px;
+  max-height: 84dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border-radius: 34px;
+  background: rgba(24, 24, 28, 0.86);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  box-shadow: var(--ios-sheet-shadow);
+  color: #ffffff;
+  overflow: hidden;
+  animation: sbPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="light"] .sb-library-window {
+  background: rgba(248, 248, 250, 0.9);
+  color: #141416;
+}
+
+.sb-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+  gap: 16px 10px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.sb-library-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sb-library-app:hover {
+  background: var(--ios-row-hover);
+}
+
+.sb-library-app__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #2b2c30 0%, #131316 100%);
+  font-size: 24px;
+}
+
+html[data-theme="light"] .sb-library-app__icon {
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* iPadOS / iOS 26 Fullpage Windowed App Host */
+body.sb-launcher .sb-main,
+body.sb-launcher .sb-dock-wrap {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease, filter 0.32s ease;
+}
+
+body.sb-launcher.sb-app-active .sb-main,
+body.sb-launcher.sb-app-active .sb-dock-wrap {
+  transform: scale(0.94);
+  opacity: 0.45;
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.sb-app-host {
+  position: fixed;
+  inset: 0;
+  z-index: 1085;
+  pointer-events: none;
+}
+
+.sb-app-host[hidden] {
+  display: none !important;
+}
+
+.sb-app-host__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  pointer-events: auto;
+  transition: opacity 0.28s ease;
+}
+
+/* Fullpage Windowed Mode by default on iPadOS Desktop (>= 992px) */
+.sb-app-window {
+  position: fixed;
+  inset: 34px 10px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--ios-bg-primary);
+  color: var(--ios-label-primary);
+  border: 0.5px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.58), inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  pointer-events: auto;
+  transform-origin: center center;
+  will-change: transform, border-radius, opacity;
+  transition: inset 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.32s ease, box-shadow 0.32s ease;
+}
+
+.sb-app-window.is-floating {
+  inset: max(46px, 7dvh) max(24px, calc((100vw - 1140px) / 2)) max(26px, 6dvh) max(24px, calc((100vw - 1140px) / 2));
+  border-radius: 32px;
+  box-shadow: 0 36px 96px rgba(0, 0, 0, 0.68), inset 0 0 0 0.75px rgba(255, 255, 255, 0.22);
+}
+
+.sb-app-window__bar {
+  position: relative;
+  height: 44px;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 14px;
+  background: rgba(24, 24, 28, 0.84);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-bottom: 1px solid var(--ios-divider);
+}
+
+html[data-theme="light"] .sb-app-window__bar {
+  background: rgba(248, 248, 252, 0.86);
+}
+
+.sb-app-window__controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+/* 1:1 Figma Examples/Window Pill Controls (41x22px rx:11 on hover/resting crisp glass) */
+.sb-window-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  background: rgba(116, 116, 128, 0.16);
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+}
+
+html[data-theme="light"] .sb-window-pill {
+  background: rgba(116, 116, 128, 0.12);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.sb-window-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.sb-window-dot:hover {
+  transform: scale(1.22);
+  filter: brightness(1.08);
+}
+
+.sb-window-dot--close { background: #ff5f57; }
+.sb-window-dot--min { background: #febc2e; }
+.sb-window-dot--max { background: #28c840; }
+
+.sb-app-window__identity {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sb-app-window__mini-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+html[data-theme="light"] .sb-app-window__mini-icon {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.sb-app-window__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ios-label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-app-window__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sb-window-action-btn {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+
+.sb-window-tab-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+  gap: 5px;
+}
+
+.sb-app-window__body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--ios-bg-primary);
+}
+
+.sb-app-window__frames {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.sb-app-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--ios-bg-primary);
+}
+
+.sb-app-frame[hidden] {
+  display: none !important;
+}
+
+.sb-home-indicator-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0 8px;
+  background: var(--ios-bg-primary);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  touch-action: none;
+}
+
+.sb-home-indicator {
+  width: 134px;
+  height: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+html[data-theme="light"] .sb-home-indicator {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.sb-home-indicator:hover {
+  transform: scaleX(1.08);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+/* Embedded tool styling when running inside iPadOS / iOS App Window iframe */
+html.sb-in-window body.service-details-page #footer {
+  display: none !important;
+}
+
+html.sb-in-window body.service-details-page .page-title:not(.craft-page-header) h1,
+html.sb-in-window body.service-details-page .page-title:not(.craft-page-header) .container > span.text-secondary {
+  display: none !important;
+}
+
+html.sb-in-window body.service-details-page .page-title:not(.craft-page-header) {
+  padding: 8px 0;
+}
+
+html.sb-in-window body.service-details-page .craft-page-header .craft-header-left {
+  display: none !important;
+}
+
+html.sb-in-window body.service-details-page .craft-page-header .container {
+  justify-content: flex-end;
+}
+
+/* Mobile iOS 26/27 Responsive SpringBoard (< 992px) */
+@media (max-width: 991.98px) {
+  .sb-main {
+    padding: 4px 10px 10px;
+  }
+
+  body.sb-launcher section.sb-viewport,
+  .sb-viewport {
+    max-width: 390px;
+  }
+
+  #tool-grid.sb-grid {
+    --sb-cols: 4;
+    row-gap: clamp(14px, 2.6vh, 22px);
+    column-gap: 0;
+    padding-top: 10px;
+  }
+
+  .sb-app-window,
+  .sb-app-window.is-floating {
+    inset: 0;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .sb-app-window__bar {
+    padding: 0 10px;
+  }
+
+  .sb-window-dot--max {
+    display: none;
+  }
+
+  body.sb-launcher .service-card .service-icon,
+  .sb-app-btn .service-icon {
+    width: 58px;
+    height: 58px;
+    min-width: 58px;
+    border-radius: 14px;
+    margin-bottom: 6px;
+  }
+
+  body.sb-launcher .service-card .service-icon i,
+  .sb-app-btn .service-icon i {
+    font-size: 25px;
+  }
+
+  body.sb-launcher .service-card h3,
+  .sb-app-btn .sb-app-label {
+    font-size: 11px;
+    max-width: 100%;
+    padding: 0 2px;
+    overflow-wrap: break-word;
+  }
+
+  .sb-dock {
+    padding: 10px 14px;
+    border-radius: 30px;
+    gap: 10px;
+  }
+
+  .sb-dock__items {
+    gap: 10px;
+  }
+
+  .sb-dock__btn {
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+    font-size: 22px;
+  }
+
+  .sb-dock__item:nth-child(n+5) {
+    display: none;
+  }
+
+  .sb-dock__sep {
+    height: 44px;
+  }
+
+  .sb-launchpad {
+    width: 50px;
+    height: 42px;
+    padding: 6px 8px;
+  }
+
+  .sb-window {
+    flex-direction: column;
+    height: min(90dvh, 720px);
+    border-radius: 28px;
+  }
+
+  .sb-window__sidebar {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid var(--ios-sidebar-border);
+    padding: 10px 12px;
+  }
+
+  .sb-window__sidebar .ios-sidebar__list {
+    flex-direction: row;
+    overflow-x: auto;
+    width: 100%;
+  }
+
+  .sb-window__sidebar .ios-sidebar-row {
+    width: auto;
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: 13.5px;
+    flex-shrink: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.sb-launcher.sb-editing .service-card,
+  body.sb-launcher.sb-editing .sb-app-btn,
+  body.sb-launcher.sb-editing .sb-dock__btn,
+  #tool-grid.sb-grid,
+  .sb-app-window {
+    animation: none !important;
+    transition: none !important;
   }
 }

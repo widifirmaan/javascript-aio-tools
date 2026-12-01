@@ -32,161 +32,29 @@
   <link href="assets/css/cloud-modal.css" rel="stylesheet">
 </head>
 
-<body class="index-page">
-  <div class="ios-shell" id="iosShell">
-    <div class="ios-sidebar-backdrop" id="iosSidebarBackdrop" aria-hidden="true"></div>
+<body class="index-page sb-launcher" data-wallpaper="ocean" data-icon-style="dark">
+  <header class="sb-statusbar" aria-label="System status bar">
+    <div class="sb-statusbar__left">
+      <span id="sbClock">9:41 Tue Apr 1</span>
+    </div>
+    <div class="sb-statusbar__right">
+      <button type="button" id="sbDoneEditBtn" class="sb-done-btn" aria-label="Finish editing Home Screen">Done</button>
+      <span aria-hidden="true"><i class="bi bi-wifi"></i></span>
+      <span aria-hidden="true">100% <i class="bi bi-battery-full"></i></span>
+    </div>
+  </header>
 
-    <aside class="ios-sidebar" id="iosSidebar" aria-label="iPadOS Workspace Sidebar">
-      <div class="ios-sidebar__toolbar">
-        <button type="button" class="ios-glass-pill-btn" data-theme-toggle aria-label="Switch Light or Dark theme">
-          <i class="bi bi-sun" aria-hidden="true"></i>
-          <span data-theme-label>Light</span>
-        </button>
-        <div class="ios-sidebar__toolbar-trailing">
-          <button type="button" class="ios-glass-btn" data-open-cloud-action title="Creative Cloud" aria-label="Open Creative Cloud">
-            <i class="bi bi-cloud" aria-hidden="true"></i>
-          </button>
-          <button type="button" class="ios-glass-btn" id="iosSidebarCloseBtn" title="Toggle Sidebar" aria-label="Collapse sidebar">
-            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
-          </button>
-        </div>
+  <main class="sb-main">
+    <section id="services" class="sb-viewport" aria-label="Home Screen">
+      <div class="sb-edge-zone sb-edge-zone--prev" id="sbEdgePrev" aria-hidden="true">
+        <i class="bi bi-chevron-left"></i>
       </div>
-
-      <div class="ios-search-wrap">
-        <div class="ios-search-field">
-          <i class="bi bi-search" aria-hidden="true"></i>
-          <input type="search" id="tool-search-input" class="ios-search-input" placeholder="Search 35 tools..." aria-label="Search browser tools">
-          <button type="button" id="tool-search-clear" class="ios-search-clear" aria-label="Clear search">
-            <i class="bi bi-x" aria-hidden="true"></i>
-          </button>
-        </div>
+      <div class="sb-edge-zone sb-edge-zone--next" id="sbEdgeNext" aria-hidden="true">
+        <i class="bi bi-chevron-right"></i>
       </div>
-
-      <nav class="ios-sidebar__list" aria-label="Tool categories">
-        <button type="button" class="ios-sidebar-row is-selected" data-sidebar-filter="all">
-          <span class="ios-sidebar-row__leading">
-            <span class="ios-sidebar-row__icon"><i class="bi bi-grid-fill" aria-hidden="true"></i></span>
-            <span class="ios-sidebar-row__title">All Tools</span>
-          </span>
-          <span class="ios-sidebar-row__detail">35</span>
-        </button>
-        <button type="button" class="ios-sidebar-row" data-sidebar-filter="utilities">
-          <span class="ios-sidebar-row__leading">
-            <span class="ios-sidebar-row__icon"><i class="bi bi-tools" aria-hidden="true"></i></span>
-            <span class="ios-sidebar-row__title">Utilities</span>
-          </span>
-          <span class="ios-sidebar-row__detail">23</span>
-        </button>
-        <button type="button" class="ios-sidebar-row" data-sidebar-filter="graphics">
-          <span class="ios-sidebar-row__leading">
-            <span class="ios-sidebar-row__icon"><i class="bi bi-palette2" aria-hidden="true"></i></span>
-            <span class="ios-sidebar-row__title">Graphics &amp; Design</span>
-          </span>
-          <span class="ios-sidebar-row__detail">4</span>
-        </button>
-        <button type="button" class="ios-sidebar-row" data-sidebar-filter="media">
-          <span class="ios-sidebar-row__leading">
-            <span class="ios-sidebar-row__icon"><i class="bi bi-film" aria-hidden="true"></i></span>
-            <span class="ios-sidebar-row__title">Video &amp; Audio</span>
-          </span>
-          <span class="ios-sidebar-row__detail">3</span>
-        </button>
-        <button type="button" class="ios-sidebar-row" data-sidebar-filter="office">
-          <span class="ios-sidebar-row__leading">
-            <span class="ios-sidebar-row__icon"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i></span>
-            <span class="ios-sidebar-row__title">Office &amp; CAD</span>
-          </span>
-          <span class="ios-sidebar-row__detail">5</span>
-        </button>
-      </nav>
-
-      <button type="button" class="ios-section-toggle" data-section-target="iosSectionStudios" aria-expanded="true">
-        <span>Creative Studios</span>
-        <span class="ios-section-toggle__trailing">
-          <span>12</span>
-          <i class="bi bi-chevron-down" aria-hidden="true"></i>
-        </span>
-      </button>
-      <div class="ios-sidebar__sublist" id="iosSectionStudios"></div>
-
-      <button type="button" class="ios-section-toggle" data-section-target="iosSectionUtilities" aria-expanded="false">
-        <span>Browser Utilities</span>
-        <span class="ios-section-toggle__trailing">
-          <span>23</span>
-          <i class="bi bi-chevron-down" aria-hidden="true"></i>
-        </span>
-      </button>
-      <div class="ios-sidebar__sublist" id="iosSectionUtilities" hidden></div>
-    </aside>
-
-    <div class="ios-content">
-      <header class="ios-toolbar-top">
-        <div class="ios-toolbar-top__leading">
-          <button type="button" class="ios-glass-btn" id="iosSidebarToggleBtn" title="Toggle Sidebar" aria-label="Toggle navigation sidebar" aria-controls="iosSidebar" aria-expanded="true">
-            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
-          </button>
-          <span class="ios-toolbar-top__brand">WIDIFIRMAAN</span>
-        </div>
-
-        <div id="tool-filter-bar" class="tool-filter-bar ios-tab-bar" role="group" aria-label="Filter browser tools by category">
-          <button type="button" class="tool-filter-btn active" data-filter="all" aria-pressed="true">All (35)</button>
-          <button type="button" class="tool-filter-btn" data-filter="utilities" aria-pressed="false">Utilities (23)</button>
-          <button type="button" class="tool-filter-btn" data-filter="graphics" aria-pressed="false">Graphics &amp; Design (4)</button>
-          <button type="button" class="tool-filter-btn" data-filter="media" aria-pressed="false">Video &amp; Audio (3)</button>
-          <button type="button" class="tool-filter-btn" data-filter="office" aria-pressed="false">Office &amp; CAD (5)</button>
-        </div>
-
-        <div class="ios-toolbar-top__trailing">
-          <button type="button" class="ios-glass-btn" data-theme-toggle title="Switch Light or Dark theme" aria-label="Switch Light or Dark theme">
-            <i class="bi bi-sun" aria-hidden="true"></i>
-          </button>
-          <button type="button" class="ios-glass-btn" data-open-cloud-action title="Creative Cloud" aria-label="Open Creative Cloud">
-            <i class="bi bi-cloud-check" aria-hidden="true"></i>
-          </button>
-        </div>
-      </header>
-
-      <main class="main">
-        <section id="services" class="services section">
-          <div class="container-fluid px-0 px-lg-2" data-aos="fade-up" data-aos-delay="100">
-            <div class="service-header mb-4 pb-2">
-              <div class="row align-items-end text-start">
-                <div class="col-lg-8 col-md-12">
-                  <div class="service-intro">
-                    <h1 class="service-heading mb-0">
-                      WIDIFIRMAAN <span class="fw-light fs-4 fs-md-3">| Free Stuff</span>
-                    </h1>
-                  </div>
-                </div>
-                <div class="col-lg-4 col-md-12 mt-2 mt-lg-0">
-                  <div class="service-summary">
-                    <p class="mb-0 text-secondary">
-                      35 client-side utilities &amp; creative studios right inside your browser. Zero server uploads.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="ios-mobile-search">
-              <div class="ios-search-field">
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <input type="search" id="tool-search-input-mobile" class="ios-search-input" placeholder="Search 35 tools..." aria-label="Search browser tools">
-              </div>
-            </div>
-
-            <div id="craftCloudBar" class="craft-cloud-bar" aria-live="polite">
-              <div class="craft-cloud-bar__info">
-                <span class="craft-cloud-pill craft-cloud-pill--guest">
-                  <i class="bi bi-shield-lock" aria-hidden="true"></i>
-                  <span>Guest (Local Only)</span>
-                </span>
-                <p class="craft-cloud-bar__sub">Checking Creative Cloud session...</p>
-              </div>
-            </div>
-
-            <h2 class="visually-hidden">Available Browser Tools</h2>
-            <div class="row g-3 g-md-4" id="tool-grid">
+      <h1 class="visually-hidden">WIDIFIRMAAN - iPadOS &amp; iOS SpringBoard Browser Tools</h1>
+      <h2 class="visually-hidden">Available Browser Tools</h2>
+      <div class="sb-grid" id="tool-grid">
           <!-- 1. Image Compressor -->
           <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="100">
             <div class="service-card position-relative z-1">
@@ -886,25 +754,253 @@
               </p>
             </div>
           </div>
-        </div>
-        <div id="tool-search-empty" class="ios-empty-search d-none mt-4" role="status">
-          <p class="mb-2 fw-semibold">No matching tools found.</p>
-          <button type="button" id="tool-search-reset-btn" class="ios-glass-pill-btn">Show All 35 Tools</button>
-        </div>
+        <button type="button" id="sbSettingsTile" class="sb-settings-tile sb-app-btn" aria-label="Open Settings">
+          <span class="service-icon"><i class="bi bi-gear-wide-connected" aria-hidden="true"></i></span>
+          <span class="sb-app-label">Settings</span>
+        </button>
       </div>
     </section>
+
+    <div class="sb-page-dots" id="sbPageDots" role="tablist" aria-label="Home Screen pages"></div>
+
+    <div class="sb-dock-wrap">
+      <nav class="sb-dock" id="sbDock" aria-label="Pinned apps dock">
+        <div class="sb-dock__items" id="sbDockItems"></div>
+        <span class="sb-dock__sep" aria-hidden="true"></span>
+        <button type="button" class="sb-launchpad" id="sbLaunchpadBtn" title="App Library &amp; Spotlight" aria-label="Open App Library">
+          <span></span><span></span><span></span><span></span>
+        </button>
+      </nav>
+    </div>
   </main>
 
-  <footer id="footer" class="footer position-relative">
-    <div class="container-fluid px-4">
-      <div class="copyright text-center">
-        <p>© <span>Copyright</span> <strong class="px-1 sitename">WIDIFIRMAAN</strong> <span>All Rights Reserved</span></p>
+  <!-- Quick Actions Blurred Overlay & Popover (Figma 1:1057) -->
+  <div id="sbQuickOverlay" class="sb-quick-overlay" hidden></div>
+  <div id="sbQuickActions" class="sb-quick-actions" role="menu" hidden>
+    <div class="sb-quick-actions__head" id="sbQuickActionsTitle">App</div>
+    <button type="button" class="sb-quick-actions__item" id="sbQuickOpenBtn" role="menuitem">
+      <span>Open App</span>
+      <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="sb-quick-actions__item" id="sbQuickTabBtn" role="menuitem">
+      <span>Open in New Tab</span>
+      <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="sb-quick-actions__item" id="sbQuickPinBtn" role="menuitem">
+      <span id="sbQuickPinLabel">Pin to Dock</span>
+      <i class="bi bi-pin-angle" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="sb-quick-actions__item" id="sbQuickEditBtn" role="menuitem">
+      <span>Edit Home Screen</span>
+      <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <!-- App Library & Spotlight Modal (_Launch Pad) -->
+  <div id="sbLibraryModal" class="sb-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="sbLibraryTitle">
+    <div class="sb-library-window">
+      <div class="d-flex align-items-center justify-content-between gap-3">
+        <h2 id="sbLibraryTitle" class="m-0 fs-4 fw-bold">App Library</h2>
+        <button type="button" id="sbLibraryCloseBtn" class="ios-glass-btn" aria-label="Close App Library">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
       </div>
-      <div class="credits">
-        Designed by <a href="https://widifirmaan.web.id/">Widi Firmansyah</a>
+      <div class="ios-search-field">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" id="tool-search-input" class="ios-search-input" placeholder="Spotlight Search (35 apps &amp; tools)..." aria-label="Search browser tools">
+        <button type="button" id="tool-search-clear" class="ios-search-clear" aria-label="Clear search">
+          <i class="bi bi-x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div id="sbLibraryGrid" class="sb-library-grid"></div>
+      <div id="tool-search-empty" class="ios-empty-search d-none" role="status">
+        <p class="mb-2 fw-semibold">No matching apps found.</p>
+        <button type="button" id="tool-search-reset-btn" class="ios-glass-pill-btn">Show All 35 Apps</button>
       </div>
     </div>
-  </footer>
+  </div>
+
+  <!-- iPadOS 26/27 Split View Settings Window (All extra web controls live here) -->
+  <div id="sbSettingsModal" class="sb-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="sbSettingsHeading">
+    <div class="sb-window">
+      <aside class="sb-window__sidebar" aria-label="Settings sections">
+        <div class="sb-window__controls">
+          <div class="sb-traffic-lights">
+            <button type="button" id="sbSettingsCloseBtn" class="sb-traffic-dot sb-traffic-dot--close" aria-label="Close Settings" title="Close"></button>
+            <span class="sb-traffic-dot sb-traffic-dot--min" aria-hidden="true"></span>
+            <span class="sb-traffic-dot sb-traffic-dot--max" aria-hidden="true"></span>
+          </div>
+        </div>
+        <nav class="ios-sidebar__list" aria-label="Settings menu">
+          <button type="button" class="ios-sidebar-row is-selected" data-settings-tab="account">
+            <span class="ios-sidebar-row__leading">
+              <span class="ios-sidebar-row__icon"><i class="bi bi-person-circle" aria-hidden="true"></i></span>
+              <span class="ios-sidebar-row__title">Account &amp; Cloud</span>
+            </span>
+          </button>
+          <button type="button" class="ios-sidebar-row" data-settings-tab="appearance">
+            <span class="ios-sidebar-row__leading">
+              <span class="ios-sidebar-row__icon"><i class="bi bi-circle-half" aria-hidden="true"></i></span>
+              <span class="ios-sidebar-row__title">Appearance</span>
+            </span>
+          </button>
+          <button type="button" class="ios-sidebar-row" data-settings-tab="layout">
+            <span class="ios-sidebar-row__leading">
+              <span class="ios-sidebar-row__icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span>
+              <span class="ios-sidebar-row__title">Home Screen &amp; Dock</span>
+            </span>
+          </button>
+          <button type="button" class="ios-sidebar-row" data-settings-tab="apps">
+            <span class="ios-sidebar-row__leading">
+              <span class="ios-sidebar-row__icon"><i class="bi bi-collection" aria-hidden="true"></i></span>
+              <span class="ios-sidebar-row__title">Apps &amp; Filter</span>
+            </span>
+          </button>
+          <button type="button" class="ios-sidebar-row" data-settings-tab="about">
+            <span class="ios-sidebar-row__leading">
+              <span class="ios-sidebar-row__icon"><i class="bi bi-info-circle" aria-hidden="true"></i></span>
+              <span class="ios-sidebar-row__title">About</span>
+            </span>
+          </button>
+        </nav>
+      </aside>
+
+      <div class="sb-window__main">
+        <div class="sb-window__head">
+          <h2 id="sbSettingsHeading" class="sb-window__title">Account &amp; Cloud</h2>
+          <button type="button" id="sbSettingsDoneBtn" class="ios-glass-pill-btn">Done</button>
+        </div>
+
+        <!-- Panel 1: Account & Cloud -->
+        <div class="sb-settings-panel" data-settings-panel="account">
+          <div id="craftCloudBar" class="craft-cloud-bar" aria-live="polite">
+            <div class="craft-cloud-bar__info">
+              <span class="craft-cloud-pill craft-cloud-pill--guest">
+                <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                <span>Guest (Local Only)</span>
+              </span>
+              <p class="craft-cloud-bar__sub">Checking Creative Cloud session...</p>
+            </div>
+          </div>
+          <div class="sb-settings-group mt-3">
+            <h3>SpringBoard Layout Sync</h3>
+            <p id="sbSyncStatus" class="mb-0 text-secondary small">Layout saved locally for Guest. Sign in to sync customized icon positions &amp; Dock pins per account.</p>
+          </div>
+        </div>
+
+        <!-- Panel 2: Appearance & Wallpaper -->
+        <div class="sb-settings-panel" data-settings-panel="appearance" hidden>
+          <div class="sb-settings-group">
+            <h3>System Theme</h3>
+            <div class="sb-pill-choices">
+              <button type="button" class="ios-glass-pill-btn" data-theme-toggle aria-label="Switch Light or Dark theme">
+                <i class="bi bi-sun" aria-hidden="true"></i>
+                <span data-theme-label>Light</span>
+              </button>
+            </div>
+          </div>
+          <div class="sb-settings-group">
+            <h3>Icon Style (iPadOS / iOS 26)</h3>
+            <div class="sb-pill-choices" id="sbIconStyleChoices">
+              <button type="button" class="sb-choice-pill is-active" data-icon-style-choice="dark">Dark Glass</button>
+              <button type="button" class="sb-choice-pill" data-icon-style-choice="light">Light Glass</button>
+              <button type="button" class="sb-choice-pill" data-icon-style-choice="clear">Clear Liquid Glass</button>
+            </div>
+          </div>
+          <div class="sb-settings-group">
+            <h3>Wallpaper</h3>
+            <div class="sb-pill-choices" id="sbWallpaperChoices">
+              <button type="button" class="sb-choice-pill is-active" data-wallpaper-choice="ocean">Ocean (iPadOS 26)</button>
+              <button type="button" class="sb-choice-pill" data-wallpaper-choice="pearl">Pearl (Light)</button>
+              <button type="button" class="sb-choice-pill" data-wallpaper-choice="midnight">Midnight</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 3: Home Screen & Dock Customization -->
+        <div class="sb-settings-panel" data-settings-panel="layout" hidden>
+          <div class="sb-settings-group">
+            <h3>Customize Home Screen</h3>
+            <p class="mb-1 text-secondary small">Long-press any icon on the Home Screen (or click below) to enter Jiggle Edit Mode, drag icons to reorder, or pin/unpin apps on the Dock.</p>
+            <div class="sb-pill-choices">
+              <button type="button" id="sbEnterEditBtn" class="ios-glass-pill-btn ios-glass-pill-btn--accent">Enter Jiggle Edit Mode</button>
+              <button type="button" id="sbResetLayoutBtn" class="ios-glass-pill-btn">Reset Default Order &amp; Dock</button>
+            </div>
+          </div>
+          <div class="sb-settings-group">
+            <h3>Pinned Dock Apps</h3>
+            <div id="sbDockManagerList" class="sb-dock-manager-list"></div>
+          </div>
+        </div>
+
+        <!-- Panel 4: Apps & Category Filter -->
+        <div class="sb-settings-panel" data-settings-panel="apps" hidden>
+          <div class="sb-settings-group">
+            <h3>Filter by Category</h3>
+            <div id="tool-filter-bar" class="tool-filter-bar" role="group" aria-label="Filter browser tools by category">
+              <button type="button" class="tool-filter-btn active" data-filter="all" aria-pressed="true">All (35)</button>
+              <button type="button" class="tool-filter-btn" data-filter="utilities" aria-pressed="false">Utilities (23)</button>
+              <button type="button" class="tool-filter-btn" data-filter="graphics" aria-pressed="false">Graphics &amp; Design (4)</button>
+              <button type="button" class="tool-filter-btn" data-filter="media" aria-pressed="false">Video &amp; Audio (3)</button>
+              <button type="button" class="tool-filter-btn" data-filter="office" aria-pressed="false">Office &amp; CAD (5)</button>
+            </div>
+            <div id="sbSettingsAppList" class="sb-dock-manager-list"></div>
+          </div>
+        </div>
+
+        <!-- Panel 5: About -->
+        <div class="sb-settings-panel" data-settings-panel="about" hidden>
+          <div class="sb-settings-group">
+            <h3>WIDIFIRMAAN Tools</h3>
+            <p class="mb-0 text-secondary small">35 100% client-side browser utilities &amp; WebAssembly creative studios. Zero server file uploads required.</p>
+          </div>
+          <footer id="footer" class="footer position-relative">
+            <div class="container text-center">
+              <div class="copyright">
+                <p>© <span>Copyright</span> <strong class="px-1 sitename">WIDIFIRMAAN</strong> <span>All Rights Reserved</span></p>
+              </div>
+              <div class="credits">
+                Designed by <a href="https://widifirmaan.web.id/">Widi Firmansyah</a>
+              </div>
+            </div>
+          </footer>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- iPadOS / iOS 26 Fullpage Windowed App Host -->
+  <div id="sbAppWindowHost" class="sb-app-host" hidden role="dialog" aria-modal="true" aria-labelledby="sbAppWindowTitle">
+    <div id="sbAppBackdrop" class="sb-app-host__backdrop"></div>
+    <div id="sbAppWindow" class="sb-app-window">
+      <div class="sb-app-window__bar">
+        <div class="sb-app-window__controls">
+          <div class="sb-window-pill" role="group" aria-label="Window Controls">
+            <button type="button" id="sbAppCloseBtn" class="sb-window-dot sb-window-dot--close" aria-label="Close app" title="Close"></button>
+            <button type="button" id="sbAppMinBtn" class="sb-window-dot sb-window-dot--min" aria-label="Minimize app to Dock" title="Minimize"></button>
+            <button type="button" id="sbAppExpandBtn" class="sb-window-dot sb-window-dot--max" aria-label="Toggle floating or fullpage window" title="Floating / Fullpage Window"></button>
+          </div>
+        </div>
+        <div class="sb-app-window__identity">
+          <span id="sbAppWindowIcon" class="sb-app-window__mini-icon" aria-hidden="true"></span>
+          <h2 id="sbAppWindowTitle" class="sb-app-window__title">App</h2>
+        </div>
+        <div class="sb-app-window__actions">
+          <button type="button" id="sbAppReloadBtn" class="ios-glass-btn sb-window-action-btn" aria-label="Reload app" title="Reload">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          </button>
+          <a id="sbAppTabLink" href="#" target="_blank" rel="noopener noreferrer" class="ios-glass-pill-btn sb-window-tab-btn" title="Open in New Tab">
+            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+            <span class="d-none d-md-inline">New Tab</span>
+          </a>
+        </div>
+      </div>
+      <div class="sb-app-window__body">
+        <div id="sbAppFrames" class="sb-app-window__frames"></div>
+      </div>
+      <div class="sb-home-indicator-wrap">
+        <button type="button" id="sbAppHomeIndicator" class="sb-home-indicator" aria-label="Return to Home Screen" title="Return to Home Screen"></button>
+      </div>
     </div>
   </div>
 

@@ -73,6 +73,15 @@
     applyTheme(getSavedTheme());
   }
 
+  // Mark document when running inside the iPadOS/iOS windowed launcher iframe.
+  try {
+    if (window.self !== window.top) {
+      document.documentElement.classList.add("sb-in-window");
+    }
+  } catch {
+    document.documentElement.classList.add("sb-in-window");
+  }
+
   // Apply immediately to avoid flash of wrong theme before DOMContentLoaded.
   applyTheme(getSavedTheme());
 

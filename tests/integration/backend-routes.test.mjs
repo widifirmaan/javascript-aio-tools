@@ -32,6 +32,7 @@ const { onRequest: cloudHandler } = await import(
 function createMemoryCloudEnv() {
   const users = new Map();
   const sessions = new Map();
+  const userPreferences = new Map();
   const cloudFiles = new Map();
   const pendingUploads = new Map();
   const r2Objects = new Map();
@@ -39,6 +40,15 @@ function createMemoryCloudEnv() {
 
   function stmtRun(sql, args) {
     const q = sql.replace(/\s+/g, ' ').trim();
+
+    if (q.startsWith('CREATE TABLE IF NOT EXISTS user_preferences')) {
+      return { meta: { changes: 0 } };
+    }
+    if (q.startsWith('INSERT INTO user_preferences')) {
+      const [user_id, springboard_json, updated_at] = args;
+      userPreferences.set(user_id, { user_id, springboard_json, updated_at });
+      return { meta: { changes: 1 } };
+    }
 
     if (q.startsWith('INSERT INTO users')) {
       const [id, email, display_name, password_hash, quota_bytes, created_at, updated_at] = args;
@@ -231,6 +241,9 @@ function createMemoryCloudEnv() {
     const q = sql.replace(/\s+/g, ' ').trim();
     if (q.includes('FROM users WHERE email = ?')) {
       return [...users.values()].find((u) => u.email === args[0]) || null;
+    }
+    if (q.includes('FROM user_preferences WHERE user_id = ?')) {
+      return userPreferences.get(args[0]) || null;
     }
     if (q.includes('FROM sessions s INNER JOIN users u ON u.id = s.user_id')) {
       const [sessId, now] = args;
@@ -1341,5 +1354,59 @@ describe('Backend Auth & Cloud Routes Integration', () => {
     assert.equal(inReports.files[0].folder, '/reports');
     const inRoot = await (await callRoute(cloudHandler, env, '/api/cloud/files?folder=/', { cookie })).json();
     assert.equal(inRoot.files.some((f) => f.id === 'file-0000'), false);
+  });
+
+  it('persists per-account SpringBoard icon order & dock pins in user_preferences cleanly', async () => {
+    // Unauthenticated requests are rejected with 401.
+    const unauth = await callRoute(authHandler, env, '/api/auth/preferences');
+    assert.equal(unauth.status, 401);
+
+    const regA = await callRoute(authHandler, env, '/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'sb-a@test.com', password: 'Password123!' }),
+    });
+    const cookieA = extractCookie(regA);
+
+    const regB = await callRoute(authHandler, env, '/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'sb-b@test.com', password: 'Password123!' }),
+    });
+    const cookieB = extractCookie(regB);
+
+    const saveA = await callRoute(authHandler, env, '/api/auth/preferences', {
+      method: 'PUT',
+      cookie: cookieA,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        springboard: {
+          order: ['figcraft', 'photocraft', 'calculator'],
+          dock: ['figcraft', 'settings'],
+          theme: 'light',
+          iconStyle: 'clear',
+          wallpaper: 'pearl',
+        },
+      }),
+    });
+    assert.equal(saveA.status, 200);
+
+    const loadA = await (await callRoute(authHandler, env, '/api/auth/preferences', { cookie: cookieA })).json();
+    assert.deepEqual(loadA.springboard.order, ['figcraft', 'photocraft', 'calculator']);
+    assert.deepEqual(loadA.springboard.dock, ['figcraft', 'settings']);
+    assert.equal(loadA.springboard.iconStyle, 'clear');
+
+    // User B stays isolated with null preferences.
+    const loadB = await (await callRoute(authHandler, env, '/api/auth/preferences', { cookie: cookieB })).json();
+    assert.equal(loadB.springboard, null);
+
+    // Invalid payload rejected cleanly.
+    const bad = await callRoute(authHandler, env, '/api/auth/preferences', {
+      method: 'PUT',
+      cookie: cookieA,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ springboard: 'not-an-object' }),
+    });
+    assert.equal(bad.status, 400);
   });
 });
