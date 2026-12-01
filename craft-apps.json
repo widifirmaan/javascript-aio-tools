@@ -24,11 +24,11 @@
       "category": "Graphics & Design",
       "icon": "bi-sliders",
       "repo": "storytold/lightcraft",
-      "tag": "v0.21.1",
-      "assetName": "lightcraft-web-0.21.1.zip",
-      "downloadUrl": "https://github.com/storytold/lightcraft/releases/download/v0.21.1/lightcraft-web-0.21.1.zip",
+      "tag": "v0.22.0",
+      "assetName": "lightcraft-web-0.22.0.zip",
+      "downloadUrl": "https://github.com/storytold/lightcraft/releases/download/v0.22.0/lightcraft-web-0.22.0.zip",
       "description": "Open-source non-destructive RAW and JPEG photo developer with tone curves and local catalog (LightCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-28T21:39:38Z"
     },
     {
       "slug": "vectorcraft",
@@ -37,11 +37,11 @@
       "category": "Graphics & Design",
       "icon": "bi-vector-pen",
       "repo": "storytold/vectorcraft",
-      "tag": "v0.24.1",
-      "assetName": "vectorcraft-web-0.24.1.zip",
-      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.24.1/vectorcraft-web-0.24.1.zip",
+      "tag": "v0.25.1",
+      "assetName": "vectorcraft-web-0.25.1.zip",
+      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.25.1/vectorcraft-web-0.25.1.zip",
       "description": "Open-source vector art and SVG editor with artboards, bezier paths, boolean ops, and type (VectorCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-30T22:27:23Z"
     },
     {
       "slug": "figcraft",
@@ -50,11 +50,11 @@
       "category": "Graphics & Design",
       "icon": "bi-grid-1x2",
       "repo": "storytold/figcraft",
-      "tag": "v0.18.1",
-      "assetName": "figcraft-web-0.18.1.zip",
-      "downloadUrl": "https://github.com/storytold/figcraft/releases/download/v0.18.1/figcraft-web-0.18.1.zip",
+      "tag": "v0.19.0",
+      "assetName": "figcraft-web-0.19.0.zip",
+      "downloadUrl": "https://github.com/storytold/figcraft/releases/download/v0.19.0/figcraft-web-0.19.0.zip",
       "description": "Open-source interface design canvas with auto-layout frames, vector tools, and PNG export (FigCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-30T04:08:44Z"
     },
     {
       "slug": "filmcraft",
@@ -63,11 +63,11 @@
       "category": "Video & Audio",
       "icon": "bi-film",
       "repo": "storytold/filmcraft",
-      "tag": "v0.20.1",
-      "assetName": "filmcraft-web-0.20.1.zip",
-      "downloadUrl": "https://github.com/storytold/filmcraft/releases/download/v0.20.1/filmcraft-web-0.20.1.zip",
+      "tag": "v0.21.0",
+      "assetName": "filmcraft-web-0.21.0.zip",
+      "downloadUrl": "https://github.com/storytold/filmcraft/releases/download/v0.21.0/filmcraft-web-0.21.0.zip",
       "description": "Open-source multi-track nonlinear video editor with clip trimming, color tools, and export (FilmCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-28T22:33:36Z"
     },
     {
       "slug": "effectcraft",
@@ -76,11 +76,11 @@
       "category": "Video & Audio",
       "icon": "bi-layers",
       "repo": "storytold/effectcraft",
-      "tag": "v0.25.1",
-      "assetName": "effectcraft-web-0.25.1.zip",
-      "downloadUrl": "https://github.com/storytold/effectcraft/releases/download/v0.25.1/effectcraft-web-0.25.1.zip",
+      "tag": "v0.26.0",
+      "assetName": "effectcraft-web-0.26.0.zip",
+      "downloadUrl": "https://github.com/storytold/effectcraft/releases/download/v0.26.0/effectcraft-web-0.26.0.zip",
       "description": "Open-source keyframe motion graphics and compositing studio with layers and effects (EffectCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-29T09:09:26Z"
     },
     {
       "slug": "soundcraft",
@@ -89,11 +89,11 @@
       "category": "Video & Audio",
       "icon": "bi-soundwave",
       "repo": "storytold/soundcraft",
-      "tag": "v0.20.1",
-      "assetName": "soundcraft-web-0.20.1.zip",
-      "downloadUrl": "https://github.com/storytold/soundcraft/releases/download/v0.20.1/soundcraft-web-0.20.1.zip",
+      "tag": "v0.21.0",
+      "assetName": "soundcraft-web-0.21.0.zip",
+      "downloadUrl": "https://github.com/storytold/soundcraft/releases/download/v0.21.0/soundcraft-web-0.21.0.zip",
       "description": "Open-source multi-track audio DAW with waveform editing, MIDI, mixing, and WAV bounce (SoundCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-29T07:39:09Z"
     },
     {
       "slug": "wordcraft",
@@ -115,11 +115,11 @@
       "category": "Office & Documents",
       "icon": "bi-table",
       "repo": "storytold/gridcraft",
-      "tag": "v0.19.1",
-      "assetName": "gridcraft-web-0.19.1.zip",
-      "downloadUrl": "https://github.com/storytold/gridcraft/releases/download/v0.19.1/gridcraft-web-0.19.1.zip",
+      "tag": "v0.20.0",
+      "assetName": "gridcraft-web-0.20.0.zip",
+      "downloadUrl": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-web-0.20.0.zip",
       "description": "Open-source XLSX and CSV spreadsheet workbench with formulas, formatting, and multi-sheet books (GridCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-29T04:23:55Z"
     },
     {
       "slug": "deckcraft",
@@ -128,11 +128,11 @@
       "category": "Office & Documents",
       "icon": "bi-easel",
       "repo": "storytold/deckcraft",
-      "tag": "v0.19.1",
-      "assetName": "deckcraft-web-0.19.1.zip",
-      "downloadUrl": "https://github.com/storytold/deckcraft/releases/download/v0.19.1/deckcraft-web-0.19.1.zip",
+      "tag": "v0.20.0",
+      "assetName": "deckcraft-web-0.20.0.zip",
+      "downloadUrl": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-web-0.20.0.zip",
       "description": "Open-source PPTX slide presentation editor with masters, vector shapes, and presenter notes (DeckCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-28T20:55:59Z"
     },
     {
       "slug": "pdfcraft",
@@ -141,11 +141,11 @@
       "category": "Office & Documents",
       "icon": "bi-file-earmark-pdf",
       "repo": "storytold/pdfcraft",
-      "tag": "v0.22.0",
-      "assetName": "pdfcraft-web-0.22.0.zip",
-      "downloadUrl": "https://github.com/storytold/pdfcraft/releases/download/v0.22.0/pdfcraft-web-0.22.0.zip",
+      "tag": "v0.23.1",
+      "assetName": "pdfcraft-web-0.23.1.zip",
+      "downloadUrl": "https://github.com/storytold/pdfcraft/releases/download/v0.23.1/pdfcraft-web-0.23.1.zip",
       "description": "Open-source PDF reader and editor with annotations, page organization, OCR, and export (PdfCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-12-01T05:10:08Z"
     },
     {
       "slug": "cadcraft",
@@ -154,11 +154,11 @@
       "category": "Engineering & CAD",
       "icon": "bi-compass",
       "repo": "storytold/cadcraft",
-      "tag": "v0.20.1",
-      "assetName": "cadcraft-web-0.20.1.zip",
-      "downloadUrl": "https://github.com/storytold/cadcraft/releases/download/v0.20.1/cadcraft-web-0.20.1.zip",
+      "tag": "v0.21.0",
+      "assetName": "cadcraft-web-0.21.0.zip",
+      "downloadUrl": "https://github.com/storytold/cadcraft/releases/download/v0.21.0/cadcraft-web-0.21.0.zip",
       "description": "Open-source 2D CAD drafting studio with geometric constraints, layers, and DXF/DWG support (CADCraft engine).",
-      "updatedAt": "2026-11-26T00:00:00Z"
+      "updatedAt": "2026-11-28T21:31:59Z"
     }
   ]
 }
