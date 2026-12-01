@@ -62,11 +62,23 @@ jobs:
           git commit -m "chore(craft): sync upstream web release versions [skip ci]"
           git push
 
+      - name: Check Cloudflare deployment credentials
+        id: cf
+        if: github.event_name != 'schedule' || steps.sync.outputs.manifest_changed == 'true'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Deploy dist to Cloudflare Pages
         if: |
           (github.event_name != 'schedule' || steps.sync.outputs.manifest_changed == 'true') &&
-          secrets.CLOUDFLARE_API_TOKEN != '' &&
-          secrets.CLOUDFLARE_ACCOUNT_ID != ''
+          steps.cf.outputs.ready == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
