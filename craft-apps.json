@@ -141,11 +141,11 @@
       "category": "Office & Documents",
       "icon": "bi-file-earmark-pdf",
       "repo": "storytold/pdfcraft",
-      "tag": "v0.23.1",
-      "assetName": "pdfcraft-web-0.23.1.zip",
-      "downloadUrl": "https://github.com/storytold/pdfcraft/releases/download/v0.23.1/pdfcraft-web-0.23.1.zip",
+      "tag": "v0.23.2",
+      "assetName": "pdfcraft-web-0.23.2.zip",
+      "downloadUrl": "https://github.com/storytold/pdfcraft/releases/download/v0.23.2/pdfcraft-web-0.23.2.zip",
       "description": "Open-source PDF reader and editor with annotations, page organization, OCR, and export (PdfCraft engine).",
-      "updatedAt": "2026-12-01T05:10:08Z"
+      "updatedAt": "2026-12-02T11:09:44Z"
     },
     {
       "slug": "cadcraft",
