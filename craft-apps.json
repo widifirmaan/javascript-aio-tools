@@ -11,11 +11,11 @@
       "category": "Graphics & Design",
       "icon": "bi-images",
       "repo": "storytold/photocraft",
-      "tag": "v0.24.2",
-      "assetName": "photocraft-web-0.24.2.zip",
-      "downloadUrl": "https://github.com/storytold/photocraft/releases/download/v0.24.2/photocraft-web-0.24.2.zip",
+      "tag": "v0.24.3",
+      "assetName": "photocraft-web-0.24.3.zip",
+      "downloadUrl": "https://github.com/storytold/photocraft/releases/download/v0.24.3/photocraft-web-0.24.3.zip",
       "description": "Open-source PSD and layered pixel photo editor with masks, adjustment layers, brushes, and type (PhotoCraft engine).",
-      "updatedAt": "2026-12-06T22:08:54Z"
+      "updatedAt": "2026-12-07T17:09:48Z"
     },
     {
       "slug": "lightcraft",
@@ -37,11 +37,11 @@
       "category": "Graphics & Design",
       "icon": "bi-vector-pen",
       "repo": "storytold/vectorcraft",
-      "tag": "v0.25.2",
-      "assetName": "vectorcraft-web-0.25.2.zip",
-      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.25.2/vectorcraft-web-0.25.2.zip",
+      "tag": "v0.25.3",
+      "assetName": "vectorcraft-web-0.25.3.zip",
+      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.25.3/vectorcraft-web-0.25.3.zip",
       "description": "Open-source vector art and SVG editor with artboards, bezier paths, boolean ops, and type (VectorCraft engine).",
-      "updatedAt": "2026-12-03T07:42:27Z"
+      "updatedAt": "2026-12-07T13:53:05Z"
     },
     {
       "slug": "figcraft",
@@ -63,11 +63,11 @@
       "category": "Video & Audio",
       "icon": "bi-film",
       "repo": "storytold/filmcraft",
-      "tag": "v0.21.0",
-      "assetName": "filmcraft-web-0.21.0.zip",
-      "downloadUrl": "https://github.com/storytold/filmcraft/releases/download/v0.21.0/filmcraft-web-0.21.0.zip",
+      "tag": "v0.21.1",
+      "assetName": "filmcraft-web-0.21.1.zip",
+      "downloadUrl": "https://github.com/storytold/filmcraft/releases/download/v0.21.1/filmcraft-web-0.21.1.zip",
       "description": "Open-source multi-track nonlinear video editor with clip trimming, color tools, and export (FilmCraft engine).",
-      "updatedAt": "2026-11-28T22:33:36Z"
+      "updatedAt": "2026-12-07T05:12:12Z"
     },
     {
       "slug": "effectcraft",
@@ -102,11 +102,11 @@
       "category": "Office & Documents",
       "icon": "bi-file-earmark-word",
       "repo": "storytold/wordcraft",
-      "tag": "v0.20.1",
-      "assetName": "wordcraft-web-0.20.1.zip",
-      "downloadUrl": "https://github.com/storytold/wordcraft/releases/download/v0.20.1/wordcraft-web-0.20.1.zip",
+      "tag": "v0.20.2",
+      "assetName": "wordcraft-web-0.20.2.zip",
+      "downloadUrl": "https://github.com/storytold/wordcraft/releases/download/v0.20.2/wordcraft-web-0.20.2.zip",
       "description": "Open-source DOCX word processor supporting styles, headers, tables, and print layout (WordCraft engine).",
-      "updatedAt": "2026-12-04T20:49:51Z"
+      "updatedAt": "2026-12-07T03:43:15Z"
     },
     {
       "slug": "gridcraft",
