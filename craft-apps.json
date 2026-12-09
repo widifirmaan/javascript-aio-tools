@@ -11,11 +11,11 @@
       "category": "Graphics & Design",
       "icon": "bi-images",
       "repo": "storytold/photocraft",
-      "tag": "v0.24.3",
-      "assetName": "photocraft-web-0.24.3.zip",
-      "downloadUrl": "https://github.com/storytold/photocraft/releases/download/v0.24.3/photocraft-web-0.24.3.zip",
+      "tag": "v0.24.4",
+      "assetName": "photocraft-web-0.24.4.zip",
+      "downloadUrl": "https://github.com/storytold/photocraft/releases/download/v0.24.4/photocraft-web-0.24.4.zip",
       "description": "Open-source PSD and layered pixel photo editor with masks, adjustment layers, brushes, and type (PhotoCraft engine).",
-      "updatedAt": "2026-12-07T17:09:48Z"
+      "updatedAt": "2026-12-09T00:24:16Z"
     },
     {
       "slug": "lightcraft",
