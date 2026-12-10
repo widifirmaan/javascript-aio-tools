@@ -102,11 +102,11 @@
       "category": "Office & Documents",
       "icon": "bi-file-earmark-word",
       "repo": "storytold/wordcraft",
-      "tag": "v0.20.2",
-      "assetName": "wordcraft-web-0.20.2.zip",
-      "downloadUrl": "https://github.com/storytold/wordcraft/releases/download/v0.20.2/wordcraft-web-0.20.2.zip",
+      "tag": "v0.21.0",
+      "assetName": "wordcraft-web-0.21.0.zip",
+      "downloadUrl": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-web-0.21.0.zip",
       "description": "Open-source DOCX word processor supporting styles, headers, tables, and print layout (WordCraft engine).",
-      "updatedAt": "2026-12-07T03:43:15Z"
+      "updatedAt": "2026-12-09T14:37:43Z"
     },
     {
       "slug": "gridcraft",
