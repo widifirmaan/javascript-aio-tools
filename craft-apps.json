@@ -24,11 +24,11 @@
       "category": "Graphics & Design",
       "icon": "bi-sliders",
       "repo": "storytold/lightcraft",
-      "tag": "v0.22.0",
-      "assetName": "lightcraft-web-0.22.0.zip",
-      "downloadUrl": "https://github.com/storytold/lightcraft/releases/download/v0.22.0/lightcraft-web-0.22.0.zip",
+      "tag": "v0.23.0",
+      "assetName": "lightcraft-web-0.23.0.zip",
+      "downloadUrl": "https://github.com/storytold/lightcraft/releases/download/v0.23.0/lightcraft-web-0.23.0.zip",
       "description": "Open-source non-destructive RAW and JPEG photo developer with tone curves and local catalog (LightCraft engine).",
-      "updatedAt": "2026-11-28T21:39:38Z"
+      "updatedAt": "2026-12-13T22:58:14Z"
     },
     {
       "slug": "vectorcraft",
