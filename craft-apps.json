@@ -154,11 +154,11 @@
       "category": "Engineering & CAD",
       "icon": "bi-compass",
       "repo": "storytold/cadcraft",
-      "tag": "v0.21.0",
-      "assetName": "cadcraft-web-0.21.0.zip",
-      "downloadUrl": "https://github.com/storytold/cadcraft/releases/download/v0.21.0/cadcraft-web-0.21.0.zip",
+      "tag": "v0.22.1",
+      "assetName": "cadcraft-web-0.22.1.zip",
+      "downloadUrl": "https://github.com/storytold/cadcraft/releases/download/v0.22.1/cadcraft-web-0.22.1.zip",
       "description": "Open-source 2D CAD drafting studio with geometric constraints, layers, and DXF/DWG support (CADCraft engine).",
-      "updatedAt": "2026-11-28T21:31:59Z"
+      "updatedAt": "2026-12-17T08:05:23Z"
     }
   ]
 }
