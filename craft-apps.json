@@ -37,11 +37,11 @@
       "category": "Graphics & Design",
       "icon": "bi-vector-pen",
       "repo": "storytold/vectorcraft",
-      "tag": "v0.25.3",
-      "assetName": "vectorcraft-web-0.25.3.zip",
-      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.25.3/vectorcraft-web-0.25.3.zip",
+      "tag": "v0.26.0",
+      "assetName": "vectorcraft-web-0.26.0.zip",
+      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.26.0/vectorcraft-web-0.26.0.zip",
       "description": "Open-source vector art and SVG editor with artboards, bezier paths, boolean ops, and type (VectorCraft engine).",
-      "updatedAt": "2026-12-07T13:53:05Z"
+      "updatedAt": "2026-12-16T16:51:40Z"
     },
     {
       "slug": "figcraft",
@@ -50,11 +50,11 @@
       "category": "Graphics & Design",
       "icon": "bi-grid-1x2",
       "repo": "storytold/figcraft",
-      "tag": "v0.20.0",
-      "assetName": "figcraft-web-0.20.0.zip",
-      "downloadUrl": "https://github.com/storytold/figcraft/releases/download/v0.20.0/figcraft-web-0.20.0.zip",
+      "tag": "v0.21.0",
+      "assetName": "figcraft-web-0.21.0.zip",
+      "downloadUrl": "https://github.com/storytold/figcraft/releases/download/v0.21.0/figcraft-web-0.21.0.zip",
       "description": "Open-source interface design canvas with auto-layout frames, vector tools, and PNG export (FigCraft engine).",
-      "updatedAt": "2026-12-06T15:13:54Z"
+      "updatedAt": "2026-12-16T13:18:18Z"
     },
     {
       "slug": "filmcraft",
