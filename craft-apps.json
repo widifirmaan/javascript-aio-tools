@@ -76,11 +76,11 @@
       "category": "Video & Audio",
       "icon": "bi-layers",
       "repo": "storytold/effectcraft",
-      "tag": "v0.26.0",
-      "assetName": "effectcraft-web-0.26.0.zip",
-      "downloadUrl": "https://github.com/storytold/effectcraft/releases/download/v0.26.0/effectcraft-web-0.26.0.zip",
+      "tag": "v0.27.0",
+      "assetName": "effectcraft-web-0.27.0.zip",
+      "downloadUrl": "https://github.com/storytold/effectcraft/releases/download/v0.27.0/effectcraft-web-0.27.0.zip",
       "description": "Open-source keyframe motion graphics and compositing studio with layers and effects (EffectCraft engine).",
-      "updatedAt": "2026-11-29T09:09:26Z"
+      "updatedAt": "2026-12-20T14:17:33Z"
     },
     {
       "slug": "soundcraft",
