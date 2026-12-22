@@ -37,11 +37,11 @@
       "category": "Graphics & Design",
       "icon": "bi-vector-pen",
       "repo": "storytold/vectorcraft",
-      "tag": "v0.26.0",
-      "assetName": "vectorcraft-web-0.26.0.zip",
-      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.26.0/vectorcraft-web-0.26.0.zip",
+      "tag": "v0.27.0",
+      "assetName": "vectorcraft-web-0.27.0.zip",
+      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.27.0/vectorcraft-web-0.27.0.zip",
       "description": "Open-source vector art and SVG editor with artboards, bezier paths, boolean ops, and type (VectorCraft engine).",
-      "updatedAt": "2026-12-16T16:51:40Z"
+      "updatedAt": "2026-12-21T13:14:38Z"
     },
     {
       "slug": "figcraft",
